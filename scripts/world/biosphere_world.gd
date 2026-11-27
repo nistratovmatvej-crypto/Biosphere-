@@ -45,7 +45,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_camera_distance = minf(75.0, _camera_distance + 2.5)
 
 	if event is InputEventMouseMotion and _dragging:
-		var motion := event.position - _last_mouse
+		var motion: Vector2 = event.position - _last_mouse
 		_camera_yaw -= motion.x * 0.006
 		_camera_pitch = clampf(_camera_pitch - motion.y * 0.004, deg_to_rad(24.0), deg_to_rad(72.0))
 		_last_mouse = event.position
