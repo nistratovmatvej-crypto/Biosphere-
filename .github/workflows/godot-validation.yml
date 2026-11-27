@@ -28,4 +28,17 @@ jobs:
       - name: Launch main scene headlessly
         run: godot --headless --path . --quit-after 3
       - name: Run world and simulation smoke test
-        run: godot --headless --path . --script res://tests/smoke_test.gd
+        shell: bash
+        run: |
+          set +e
+          godot --headless --path . --script res://tests/smoke_test.gd 2>&1 | tee smoke-test.log
+          result=${PIPESTATUS[0]}
+          echo "SMOKE_TEST_EXIT=${result}"
+          exit "${result}"
+      - name: Upload smoke test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: biosphere-smoke-test-log
+          path: smoke-test.log
+          if-no-files-found: ignore
