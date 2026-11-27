@@ -32,7 +32,7 @@ This is a functional foundation prototype, not a finished game. The current plac
 
 | Input | Action |
 |---|---|
-| WASD / Arrow keys | Move camera |
+| WASD | Move camera |
 | Middle mouse drag | Rotate camera |
 | Mouse wheel | Zoom |
 | Space | Pause / resume simulation |
