@@ -5,14 +5,14 @@
 - [x] Add main scene and procedural world prototype
 - [x] Add isometric-style orthographic camera controls
 - [x] Add central simulation clock
-- [ ] Import and run in Godot 4.3+
-- [ ] Fix all parser/runtime errors
+- [x] Import and run main scene headlessly in Godot 4.3
+- [x] Fix parser/runtime errors found by smoke test
 - [ ] Verify Windows desktop launch
 
-**Exit criteria:** project imports cleanly, starts reliably, camera controls work, and the simulation clock can pause and advance.
+**Exit criteria:** project imports cleanly, starts headlessly, generated world systems and simulation clock pass smoke tests. Windows GUI launch remains to be verified on a desktop.
 
 ## Phase 2 — World and terrain
-- [ ] Configurable world dimensions and generation seed
+- [x] Configurable world dimensions and generation seed
 - [ ] Terrain heightfield and biome data
 - [ ] Water bodies and shoreline transitions
 - [ ] Terrain sculpting and painting tools
