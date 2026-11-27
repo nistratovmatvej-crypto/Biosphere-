@@ -4,7 +4,8 @@
 
 ## Current status
 
-**Phase 1 — technical foundation: in progress**
+**Phase 1 — technical foundation: complete (headless CI verified)**  
+**Phase 2 — world and terrain: started**
 
 The repository currently contains the first Godot project foundation:
 - Godot 4 project configuration.
@@ -27,6 +28,7 @@ This is a functional foundation prototype, not a finished game. The current plac
 2. Clone this repository.
 3. Import the project by opening the repository folder in Godot.
 4. Run the project with **F6/F5** or the Play button.
+5. Select the root `BIOSPHERE` node to adjust `world_size`, `grid_resolution`, `tree_count`, `rock_count` and `world_seed` in the Inspector.
 
 ## Prototype controls
 
