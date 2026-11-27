@@ -32,6 +32,11 @@ func _run() -> void:
 	if not _check(world.get_node_or_null("HUD") != null, "HUD must exist"):
 		return
 
+	var mesh_count := _count_valid_meshes(world)
+	if not _check(mesh_count > 0, "Generated world must contain valid mesh instances"):
+		return
+	print("BIOSPHERE smoke test: verified %d mesh instances" % mesh_count)
+
 	print("BIOSPHERE smoke test: checking simulation clock")
 	var clock := root.get_node_or_null("SimulationClock")
 	if not _check(clock != null, "SimulationClock autoload must exist"):
@@ -46,4 +51,20 @@ func _run() -> void:
 	clock.set_paused(true)
 
 	print("BIOSPHERE smoke test: PASS")
+	world.queue_free()
+	await process_frame
 	quit(0)
+
+
+func _count_valid_meshes(node: Node) -> int:
+	var count := 0
+	if node is MeshInstance3D:
+		if not _check(node.mesh != null, "MeshInstance3D '%s' has no mesh" % node.name):
+			return -1
+		count += 1
+	for child in node.get_children():
+		var child_count := _count_valid_meshes(child)
+		if child_count < 0:
+			return -1
+		count += child_count
+	return count
