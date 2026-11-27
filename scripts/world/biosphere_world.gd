@@ -100,7 +100,7 @@ func _height_at(x: float, z: float) -> float:
 	var broad := sin(x * 0.105 + 0.7) * 1.35 + cos(z * 0.12 - 0.4) * 1.05
 	var detail := sin((x + z) * 0.24) * 0.34 + cos((x - z) * 0.19) * 0.26
 	var ridge := maxf(0.0, sin(x * 0.075 + z * 0.045)) * 1.25
-	var shore_basin := -0.75 * exp(-((x + 8.0) * (x + 8.0) + (z - 5.0) * (z - 5.0)) / 180.0)
+	var shore_basin := -2.4 * exp(-((x + 8.0) * (x + 8.0) + (z - 5.0) * (z - 5.0)) / 110.0)
 	return 1.55 + broad + detail + ridge + shore_basin
 
 
