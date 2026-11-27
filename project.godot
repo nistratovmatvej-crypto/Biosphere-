@@ -1,0 +1,43 @@
+; BIOSPHERE — ecosystem simulation sandbox
+; Engine target: Godot 4.3+
+config_version=5
+
+[application]
+config/name="BIOSPHERE"
+config/description="A living ecosystem sandbox."
+run/main_scene="res://scenes/main/main.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+
+[display]
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/default_filters/use_nearest_mipmap_filter=false
+environment/defaults/default_clear_color=Color(0.49, 0.65, 0.69, 1)
+
+[autoload]
+SimulationClock="*res://scripts/core/simulation_clock.gd"
+
+[input]
+camera_forward={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":87), Object(InputEventKey,"physical_keycode":KEY_UP)]
+}
+camera_back={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":83), Object(InputEventKey,"physical_keycode":KEY_DOWN)]
+}
+camera_left={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":65), Object(InputEventKey,"physical_keycode":KEY_LEFT)]
+}
+camera_right={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":68), Object(InputEventKey,"physical_keycode":KEY_RIGHT)]
+}
