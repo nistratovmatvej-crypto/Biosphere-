@@ -1,10 +1,14 @@
 extends Node3D
 ## First BIOSPHERE world prototype: procedural terrain, water, vegetation and orbit camera.
 
-const WORLD_SIZE := 56.0
-const GRID_RESOLUTION := 72
-const TREE_COUNT := 78
-const ROCK_COUNT := 44
+@export_range(32.0, 128.0, 8.0) var world_size: float = 56.0
+@export_range(32, 128, 8) var grid_resolution: int = 72
+@export_range(0, 200, 1) var tree_count: int = 78
+@export_range(0, 200, 1) var rock_count: int = 44
+@export var world_seed: int = 4122026
+
+var _terrain_noise: FastNoiseLite
+var _lake_center := Vector2.ZERO
 
 var _camera_pivot := Vector3(0.0, 0.0, 0.0)
 var _camera_yaw := deg_to_rad(38.0)
@@ -18,6 +22,13 @@ var _status_label: Label
 
 
 func _ready() -> void:
+	_lake_center = Vector2(-world_size * 0.14, world_size * 0.09)
+	_terrain_noise = FastNoiseLite.new()
+	_terrain_noise.seed = world_seed
+	_terrain_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	_terrain_noise.frequency = 0.042
+	_terrain_noise.fractal_octaves = 3
+	_terrain_noise.fractal_gain = 0.48
 	_create_environment()
 	_create_lighting()
 	_create_terrain()
@@ -97,31 +108,34 @@ func _create_lighting() -> void:
 
 
 func _height_at(x: float, z: float) -> float:
-	var broad := sin(x * 0.105 + 0.7) * 1.35 + cos(z * 0.12 - 0.4) * 1.05
-	var detail := sin((x + z) * 0.24) * 0.34 + cos((x - z) * 0.19) * 0.26
-	var ridge := maxf(0.0, sin(x * 0.075 + z * 0.045)) * 1.25
-	var shore_basin := -2.4 * exp(-((x + 8.0) * (x + 8.0) + (z - 5.0) * (z - 5.0)) / 110.0)
-	return 1.55 + broad + detail + ridge + shore_basin
+	var broad := sin(x * 0.105 + 0.7) * 1.1 + cos(z * 0.12 - 0.4) * 0.9
+	var detail := sin((x + z) * 0.24) * 0.3 + cos((x - z) * 0.19) * 0.22
+	var ridge := maxf(0.0, sin(x * 0.075 + z * 0.045)) * 1.0
+	var noise_height := _terrain_noise.get_noise_2d(x, z) * 1.35
+	var lake_delta := Vector2(x - _lake_center.x, z - _lake_center.y)
+	var basin_radius := maxf(70.0, world_size * world_size * 0.035)
+	var shore_basin := -2.4 * exp(-lake_delta.length_squared() / basin_radius)
+	return 1.55 + broad + detail + ridge + noise_height + shore_basin
 
 
 func _create_terrain() -> void:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var half := WORLD_SIZE * 0.5
-	var step := WORLD_SIZE / float(GRID_RESOLUTION)
+	var half := world_size * 0.5
+	var step := world_size / float(grid_resolution)
 	var vertices: Array[Vector3] = []
 
-	for z_index in range(GRID_RESOLUTION + 1):
-		for x_index in range(GRID_RESOLUTION + 1):
+	for z_index in range(grid_resolution + 1):
+		for x_index in range(grid_resolution + 1):
 			var x := -half + x_index * step
 			var z := -half + z_index * step
 			vertices.append(Vector3(x, _height_at(x, z), z))
 
-	for z_index in range(GRID_RESOLUTION):
-		for x_index in range(GRID_RESOLUTION):
-			var a := z_index * (GRID_RESOLUTION + 1) + x_index
+	for z_index in range(grid_resolution):
+		for x_index in range(grid_resolution):
+			var a := z_index * (grid_resolution + 1) + x_index
 			var b := a + 1
-			var c := a + GRID_RESOLUTION + 1
+			var c := a + grid_resolution + 1
 			var d := c + 1
 			_add_terrain_vertex(surface, vertices[a])
 			_add_terrain_vertex(surface, vertices[c])
@@ -170,9 +184,9 @@ func _create_water() -> void:
 	var water := MeshInstance3D.new()
 	water.name = "Lake"
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(18.0, 14.0)
+	plane.size = Vector2(world_size * 0.32, world_size * 0.25)
 	water.mesh = plane
-	water.position = Vector3(-8.0, 0.92, 5.0)
+	water.position = Vector3(_lake_center.x, 0.92, _lake_center.y)
 	water.rotation_degrees.y = -18.0
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color(0.20, 0.48, 0.53, 0.78)
@@ -186,7 +200,7 @@ func _create_water() -> void:
 
 func _create_vegetation() -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 4122026
+	rng.seed = world_seed
 	var trunk_mesh := CylinderMesh.new()
 	trunk_mesh.top_radius = 0.13
 	trunk_mesh.bottom_radius = 0.21
@@ -208,12 +222,12 @@ func _create_vegetation() -> void:
 
 	var placed := 0
 	var attempts := 0
-	while placed < TREE_COUNT and attempts < TREE_COUNT * 8:
+	while placed < tree_count and attempts < tree_count * 8:
 		attempts += 1
-		var x := rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46)
-		var z := rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46)
+		var x := rng.randf_range(-world_size * 0.46, world_size * 0.46)
+		var z := rng.randf_range(-world_size * 0.46, world_size * 0.46)
 		var y := _height_at(x, z)
-		if y < 1.35 or Vector2(x + 8.0, z - 5.0).length() < 10.0:
+		if y < 1.35 or Vector2(x - _lake_center.x, z - _lake_center.y).length() < world_size * 0.18:
 			continue
 		var tree := Node3D.new()
 		tree.name = "Tree"
@@ -243,7 +257,7 @@ func _create_vegetation() -> void:
 
 func _create_rocks() -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 90517
+	rng.seed = world_seed + 1
 	var rock_mesh := SphereMesh.new()
 	rock_mesh.radius = 0.7
 	rock_mesh.height = 1.1
@@ -252,9 +266,9 @@ func _create_rocks() -> void:
 	var rock_material := StandardMaterial3D.new()
 	rock_material.albedo_color = Color(0.43, 0.46, 0.43)
 	rock_material.roughness = 1.0
-	for index in range(ROCK_COUNT):
-		var x := rng.randf_range(-WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
-		var z := rng.randf_range(-WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
+	for index in range(rock_count):
+		var x := rng.randf_range(-world_size * 0.47, world_size * 0.47)
+		var z := rng.randf_range(-world_size * 0.47, world_size * 0.47)
 		var rock := MeshInstance3D.new()
 		rock.name = "Stone"
 		rock.mesh = rock_mesh
@@ -270,7 +284,7 @@ func _create_camera() -> void:
 	_camera.name = "IsometricCamera"
 	_camera.current = true
 	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	_camera.size = 31.0
+	_camera.size = world_size * 0.55
 	_camera.fov = 45.0
 	add_child(_camera)
 	_update_camera(0.0)
