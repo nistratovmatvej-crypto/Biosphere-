@@ -39,6 +39,8 @@ var _pinch_distance := 0.0
 var _touch_midpoint := Vector2.ZERO
 var _clock_label: Label
 var _status_label: Label
+var _population_label: Label
+var _multitouch_active := false
 var _editor_label: Label
 var _brush_slider: HSlider
 var _strength_slider: HSlider
@@ -54,6 +56,7 @@ func _ready() -> void:
 	_rebuild_terrain()
 	_create_water()
 	_create_vegetation_system()
+	get_node("Vegetation").population_changed.connect(_on_population_changed)
 	_create_rocks()
 	_create_camera()
 	_create_hud()
@@ -322,8 +325,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
 			_camera_distance = minf(90.0,_camera_distance+2.5)
 			_update_camera()
-		elif event.button_index == MOUSE_BUTTON_LEFT and event.pressed and _edit_mode:
-			_apply_tool(event.position)
+		elif event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			if _edit_mode:
+				_apply_tool(event.position)
+			else:
+				_inspect_at_screen(event.position)
 	if event is InputEventMouseMotion and _dragging_mouse:
 		var delta_mouse: Vector2 = event.position-_last_mouse
 		_camera_yaw -= delta_mouse.x*0.006
@@ -336,18 +342,24 @@ func _unhandled_input(event: InputEvent) -> void:
 			_touch_starts[event.index] = event.position
 			_touch_dragged[event.index] = false
 			if _touches.size() >= 2:
+				_multitouch_active = true
 				var touch_points: Array = _touches.values()
 				_pinch_distance = touch_points[0].distance_to(touch_points[1])
 				_touch_midpoint = (touch_points[0] + touch_points[1]) * 0.5
 		else:
 			var start: Vector2 = _touch_starts.get(event.index, event.position)
 			var dragged: bool = _touch_dragged.get(event.index, false)
-			if _edit_mode and not dragged and start.distance_to(event.position) < 12.0:
-				_apply_tool(event.position)
+			if not _multitouch_active and _touches.size() == 1 and not dragged and start.distance_to(event.position) < 12.0:
+				if _edit_mode:
+					_apply_tool(event.position)
+				else:
+					_inspect_at_screen(event.position)
 			_touches.erase(event.index)
 			_touch_starts.erase(event.index)
 			_touch_dragged.erase(event.index)
 			_pinch_distance = 0.0
+			if _touches.is_empty():
+				_multitouch_active = false
 	elif event is InputEventScreenDrag:
 		if _touches.has(event.index):
 			var old: Vector2 = _touches[event.index]
@@ -539,6 +551,9 @@ func _create_hud() -> void:
 	bottom.add_child(bv)
 	_clock_label=Label.new()
 	bv.add_child(_clock_label)
+	_population_label=Label.new()
+	_population_label.text="Plants · loading"
+	bv.add_child(_population_label)
 	_status_label=Label.new()
 	_status_label.text="Touch: drag pan · pinch zoom | Mouse: wheel zoom"
 	bv.add_child(_status_label)
@@ -604,6 +619,24 @@ func _create_editor() -> void:
 		b.pressed.connect(Callable(self,pair[1]))
 		actions.add_child(b)
 	_update_editor_label()
+
+func _on_population_changed(total: int, counts: Dictionary) -> void:
+	if is_instance_valid(_population_label):
+		_population_label.text = "Plants · %d  |  Species · %d" % [total,counts.size()]
+
+func _inspect_at_screen(screen_pos: Vector2) -> void:
+	var origin := _camera.project_ray_origin(screen_pos)
+	var direction := _camera.project_ray_normal(screen_pos)
+	var query := PhysicsRayQueryParameters3D.create(origin,origin+direction*250.0)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		_status_label.text = "No organism at this location"
+		return
+	var details: Dictionary = get_node("Vegetation").inspect(hit.position.x,hit.position.z,3.5)
+	if details.is_empty():
+		_status_label.text = "No plant nearby · tap another location"
+	else:
+		_status_label.text = "%s · %s · health %d%% · age %.0f days" % [details.species,details.stage,roundi(float(details.health)*100.0),float(details.age_days)]
 
 func _select_tool(t:String) -> void:
 	_tool=t
