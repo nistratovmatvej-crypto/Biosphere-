@@ -39,6 +39,9 @@ var _status_label: Label
 var _editor_label: Label
 var _brush_slider: HSlider
 var _strength_slider: HSlider
+var _undo_stack: Array[Dictionary] = []
+var _redo_stack: Array[Dictionary] = []
+const HISTORY_LIMIT := 20
 
 func _ready() -> void:
 	_init_data()
@@ -327,11 +330,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _screen_to_world_ground(pos: Vector2) -> Vector3:
 	var origin := _camera.project_ray_origin(pos)
-	var dir := _camera.project_ray_normal(pos)
-	if absf(dir.y) < 0.0001: return Vector3.ZERO
-	var t := -origin.y/dir.y
-	if t < 0: return Vector3.ZERO
-	return origin+dir*t
+	var direction := _camera.project_ray_normal(pos)
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * 250.0)
+	query.collide_with_areas = false
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return Vector3.ZERO
+	return hit.position
 
 func _apply_tool(screen_pos: Vector2) -> void:
 	var point := _screen_to_world_ground(screen_pos)
@@ -341,6 +346,7 @@ func _apply_tool(screen_pos: Vector2) -> void:
 	var gz := clampi(roundi((point.z+half)/world_size*grid_resolution),0,grid_resolution)
 	var step := world_size/grid_resolution
 	var changed := false
+	var before := _capture_state()
 	for z in range(maxi(0,gz-int(_brush_radius/step)),mini(grid_resolution+1,gz+int(_brush_radius/step)+1)):
 		for x in range(maxi(0,gx-int(_brush_radius/step)),mini(grid_resolution+1,gx+int(_brush_radius/step)+1)):
 			var idx := _index(x,z)
@@ -365,6 +371,9 @@ func _apply_tool(screen_pos: Vector2) -> void:
 					water[idx] = maxf(0.0,water[idx]-_brush_strength*falloff)
 			changed = true
 	if changed:
+		_undo_stack.append(before)
+		if _undo_stack.size() > HISTORY_LIMIT: _undo_stack.pop_front()
+		_redo_stack.clear()
 		if _tool=="Raise" or _tool=="Lower" or _tool=="Smooth" or _tool=="Flatten": _rebuild_terrain()
 		if _tool=="Water" or _tool=="Erase Water": _rebuild_water()
 		_update_editor_label()
@@ -381,20 +390,37 @@ func _neighbor_average(x:int,z:int)->float:
 	return total/float(n)
 
 func _rebuild_water() -> void:
-	for c in _water_root.get_children(): c.queue_free()
+	for c in _water_root.get_children():
+		c.queue_free()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var has_water := false
 	for z in range(grid_resolution):
 		for x in range(grid_resolution):
-			var idx:=_index(x,z)
-			if water[idx]<=0.01: continue
-			var p:=_vertex(x,z)
-			var mesh:=PlaneMesh.new()
-			mesh.size=Vector2(world_size/grid_resolution,world_size/grid_resolution)
-			var m:=MeshInstance3D.new()
-			m.mesh=mesh
-			m.rotation_degrees.x=-90
-			m.position=p+Vector3.UP*(0.12+water[idx])
-			m.material_override=_water_material
-			_water_root.add_child(m)
+			var ids := [_index(x,z),_index(x+1,z),_index(x,z+1),_index(x+1,z+1)]
+			var level := (water[ids[0]] + water[ids[1]] + water[ids[2]] + water[ids[3]]) * 0.25
+			if level <= 0.01:
+				continue
+			has_water = true
+			var p0 := _vertex(x,z) + Vector3.UP * (0.12 + water[ids[0]])
+			var p1 := _vertex(x+1,z) + Vector3.UP * (0.12 + water[ids[1]])
+			var p2 := _vertex(x,z+1) + Vector3.UP * (0.12 + water[ids[2]])
+			var p3 := _vertex(x+1,z+1) + Vector3.UP * (0.12 + water[ids[3]])
+			st.add_vertex(p0)
+			st.add_vertex(p2)
+			st.add_vertex(p1)
+			st.add_vertex(p1)
+			st.add_vertex(p2)
+			st.add_vertex(p3)
+	if not has_water:
+		return
+	st.generate_normals()
+	var water_mesh := st.commit()
+	var instance := MeshInstance3D.new()
+	instance.name = "WaterSurface"
+	instance.mesh = water_mesh
+	instance.material_override = _water_material
+	_water_root.add_child(instance)
 
 func _create_hud() -> void:
 	var layer:=CanvasLayer.new()
@@ -473,7 +499,7 @@ func _create_editor() -> void:
 	v.add_child(_strength_slider)
 	var actions:=HBoxContainer.new()
 	v.add_child(actions)
-	for pair in [["Save","save_world"],["Load","load_world"]]:
+	for pair in [["Undo","undo_edit"],["Redo","redo_edit"],["Save","save_world"],["Load","load_world"]]:
 		var b:=Button.new()
 		b.text=pair[0]
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -508,7 +534,8 @@ func load_world() -> void:
 	var parsed=JSON.parse_string(f.get_as_text())
 	if typeof(parsed)!=TYPE_DICTIONARY: return
 	if int(parsed.get("resolution",-1))!=grid_resolution or float(parsed.get("size",-1))!=world_size: return
-	if not parsed.has("heights") or parsed.heights.size()!=heights.size(): return
+	if not parsed.has("heights") or not parsed.has("biomes") or not parsed.has("water"): return
+	if parsed.heights.size()!=heights.size() or parsed.biomes.size()!=biomes.size() or parsed.water.size()!=water.size(): return
 	heights=PackedFloat32Array(parsed.heights)
 	biomes=PackedInt32Array(parsed.biomes)
 	water=PackedFloat32Array(parsed.water)
@@ -516,8 +543,28 @@ func load_world() -> void:
 	_rebuild_water()
 	_editor_label.text="World loaded"
 
+func _capture_state() -> Dictionary:
+	return {"heights": heights.duplicate(), "biomes": biomes.duplicate(), "water": water.duplicate()}
+
+func _restore_state(state: Dictionary) -> void:
+	heights = state["heights"].duplicate()
+	biomes = state["biomes"].duplicate()
+	water = state["water"].duplicate()
+	_rebuild_terrain()
+	_rebuild_water()
+	_update_editor_label()
+
 func undo_edit() -> void:
-	_editor_label.text="Undo unavailable: edits are saved per world. Use Load to restore saved state."
+	if _undo_stack.is_empty():
+		return
+	_redo_stack.append(_capture_state())
+	_restore_state(_undo_stack.pop_back())
+
+func redo_edit() -> void:
+	if _redo_stack.is_empty():
+		return
+	_undo_stack.append(_capture_state())
+	_restore_state(_redo_stack.pop_back())
 
 func _on_clock_changed(day:int,hour:int,season:String) -> void:
 	var state: String = "PAUSED" if SimulationClock.paused else "RUNNING ×%.1f" % SimulationClock.speed_multiplier
