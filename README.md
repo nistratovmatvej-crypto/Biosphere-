@@ -90,6 +90,7 @@ BIOSPHERE/
 - Use original assets; references guide visual quality, not direct copying.
 - Keep world data and species definitions data-driven.
 - Verify each milestone in the Godot editor and with a runnable build.
+- Visual direction and honest asset gap assessment: docs/ART_DIRECTION.md.
 
 ## Roadmap
 
