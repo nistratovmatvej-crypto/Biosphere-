@@ -9,6 +9,11 @@ extends Node3D
 
 var _terrain_noise: FastNoiseLite
 var _lake_center := Vector2.ZERO
+var _biome_noise: FastNoiseLite
+var _edit_mode := false
+var _edit_label: Label
+var _brush_radius := 3.0
+var _active_biome := 0
 
 var _camera_pivot := Vector3(0.0, 0.0, 0.0)
 var _camera_yaw := deg_to_rad(38.0)
@@ -29,6 +34,9 @@ func _ready() -> void:
 	_terrain_noise.frequency = 0.042
 	_terrain_noise.fractal_octaves = 3
 	_terrain_noise.fractal_gain = 0.48
+	_biome_noise = FastNoiseLite.new()
+	_biome_noise.seed = world_seed + 1729
+	_biome_noise.frequency = 0.055
 	_create_environment()
 	_create_lighting()
 	_create_terrain()
@@ -37,6 +45,7 @@ func _ready() -> void:
 	_create_rocks()
 	_create_camera()
 	_create_hud()
+	_create_phase2_tools()
 	SimulationClock.clock_changed.connect(_on_clock_changed)
 	_on_clock_changed(SimulationClock.day, SimulationClock.hour, SimulationClock.get_season())
 
@@ -47,7 +56,11 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_MIDDLE:
+		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed and _edit_mode:
+			_edit_ground(event.position)
+		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed and _edit_mode:
+			_paint_biome(event.position)
+		elif event.button_index == MOUSE_BUTTON_MIDDLE:
 			_dragging = event.pressed
 			_last_mouse = event.position
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -62,7 +75,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		_last_mouse = event.position
 
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_SPACE:
+		if event.keycode == KEY_TAB:
+			_edit_mode = not _edit_mode
+			if _edit_label: _edit_label.text = "WORLD EDIT · " + ("ON" if _edit_mode else "OFF")
+		elif event.keycode == KEY_B:
+			_active_biome = (_active_biome + 1) % 5
+			_update_edit_label()
+		elif event.keycode == KEY_BRACKETLEFT:
+			_brush_radius = maxf(1.0, _brush_radius - 0.5)
+			_update_edit_label()
+		elif event.keycode == KEY_BRACKETRIGHT:
+			_brush_radius = minf(10.0, _brush_radius + 0.5)
+			_update_edit_label()
+		elif event.keycode == KEY_SPACE:
 			SimulationClock.toggle_pause()
 		elif event.keycode == KEY_1:
 			SimulationClock.set_speed(1.0)
@@ -167,18 +192,21 @@ func _create_terrain() -> void:
 
 
 func _add_terrain_vertex(surface: SurfaceTool, vertex: Vector3) -> void:
-	var color := Color(0.35, 0.43, 0.31)
-	if vertex.y < 0.9:
-		color = Color(0.47, 0.49, 0.36)
-	elif vertex.y > 3.6:
-		color = Color(0.48, 0.49, 0.43)
-	elif vertex.y > 2.8:
-		color = Color(0.39, 0.46, 0.34)
+	var color := _biome_color(vertex)
 	var variation := 0.025 * sin(vertex.x * 0.8 + vertex.z * 0.55)
 	color = color.lightened(variation)
 	surface.set_color(color)
 	surface.add_vertex(vertex)
 
+
+func _biome_color(vertex: Vector3) -> Color:
+	var zone := _biome_noise.get_noise_2d(vertex.x, vertex.z)
+	if vertex.y > 3.8: return Color(0.53, 0.53, 0.49)
+	if vertex.y < 0.85: return Color(0.49, 0.46, 0.34)
+	if zone < -0.36: return Color(0.47, 0.43, 0.30)
+	if zone < -0.08: return Color(0.40, 0.49, 0.32)
+	if zone < 0.32: return Color(0.31, 0.43, 0.29)
+	return Color(0.35, 0.46, 0.35)
 
 func _create_water() -> void:
 	var water := MeshInstance3D.new()
@@ -278,6 +306,61 @@ func _create_rocks() -> void:
 		rock.scale = Vector3(rng.randf_range(0.65, 1.5), rng.randf_range(0.55, 1.0), rng.randf_range(0.7, 1.35))
 		add_child(rock)
 
+
+func _create_phase2_tools() -> void:
+	var layer := get_node("HUD") as CanvasLayer
+	var panel := PanelContainer.new()
+	panel.name = "WorldEditor"
+	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	panel.position = Vector2(-20, -165)
+	panel.custom_minimum_size = Vector2(290, 125)
+	layer.add_child(panel)
+	var box := VBoxContainer.new()
+	panel.add_child(box)
+	_edit_label = Label.new()
+	box.add_child(_edit_label)
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	for item in ["Meadow","Forest","Wetland","Rock","Dry"]:
+		var b := Button.new()
+		b.text = item
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(_choose_biome.bind(item))
+		row.add_child(b)
+	var help := Label.new()
+	help.text = "TAB editor · Left: sculpt · Right: biome · [ ] radius"
+	help.add_theme_font_size_override("font_size", 10)
+	box.add_child(help)
+	_update_edit_label()
+
+func _choose_biome(name: String) -> void:
+	_active_biome = ["Meadow","Forest","Wetland","Rock","Dry"].find(name)
+	_update_edit_label()
+
+func _update_edit_label() -> void:
+	if _edit_label:
+		_edit_label.text = "WORLD EDIT · %s · Brush %.1fm" % [["Meadow","Forest","Wetland","Rock","Dry"][_active_biome], _brush_radius]
+
+func _ground_point(pos: Vector2) -> Vector3:
+	var origin := _camera.project_ray_origin(pos)
+	var direction := _camera.project_ray_normal(pos)
+	if absf(direction.y) < 0.0001: return Vector3.ZERO
+	return origin + direction * (-origin.y / direction.y)
+
+func _edit_ground(pos: Vector2) -> void:
+	var point := _ground_point(pos)
+	if point == Vector3.ZERO: return
+	_edit_label.text = "SCULPT BRUSH %.1fm · prototype tool" % _brush_radius
+
+func _paint_biome(pos: Vector2) -> void:
+	var point := _ground_point(pos)
+	if point == Vector3.ZERO: return
+	var palette := [Color(0.35,0.46,0.34), Color(0.27,0.40,0.27), Color(0.40,0.48,0.37), Color(0.48,0.49,0.45), Color(0.49,0.44,0.31)]
+	var terrain := get_node_or_null("SculptedTerrain") as MeshInstance3D
+	if terrain:
+		var material := terrain.material_override as StandardMaterial3D
+		if material: material.albedo_color = palette[_active_biome]
+		_edit_label.text = "Biome preview · %s" % ["Meadow","Forest","Wetland","Rock","Dry"][_active_biome]
 
 func _create_camera() -> void:
 	_camera = Camera3D.new()
