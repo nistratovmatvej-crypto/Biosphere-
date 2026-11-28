@@ -33,6 +33,8 @@ var _camera: Camera3D
 var _dragging_mouse := false
 var _last_mouse := Vector2.ZERO
 var _touches: Dictionary = {}
+var _touch_starts: Dictionary = {}
+var _touch_dragged: Dictionary = {}
 var _pinch_distance := 0.0
 var _clock_label: Label
 var _status_label: Label
@@ -301,16 +303,24 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			_touches[event.index] = event.position
-			if _edit_mode and _touches.size() == 1:
-				_apply_tool(event.position)
+			_touch_starts[event.index] = event.position
+			_touch_dragged[event.index] = false
 		else:
+			var start: Vector2 = _touch_starts.get(event.index, event.position)
+			var dragged: bool = _touch_dragged.get(event.index, false)
+			if _edit_mode and not dragged and start.distance_to(event.position) < 12.0:
+				_apply_tool(event.position)
 			_touches.erase(event.index)
+			_touch_starts.erase(event.index)
+			_touch_dragged.erase(event.index)
 			_pinch_distance = 0.0
 	elif event is InputEventScreenDrag:
 		if _touches.has(event.index):
 			var old: Vector2 = _touches[event.index]
 			_touches[event.index] = event.position
 			if _touches.size() == 1:
+				if old.distance_to(event.position) > 12.0:
+					_touch_dragged[event.index] = true
 				_camera_pivot += Vector3(-event.relative.x,0,-event.relative.y)*0.035
 				_update_camera()
 			elif _touches.size() >= 2:
