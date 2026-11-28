@@ -32,12 +32,12 @@ jobs:
       - name: Import project and parse scripts
         run: ALSA_CONFIG_PATH=/tmp/alsa-null.conf xvfb-run -a godot --path . --rendering-method gl_compatibility --editor --quit
       - name: Launch main scene headlessly
-        run: xvfb-run -a godot --path . --rendering-method gl_compatibility --quit-after 3
+        run: ALSA_CONFIG_PATH=/tmp/alsa-null.conf xvfb-run -a godot --path . --rendering-method gl_compatibility --quit-after 3
       - name: Run world and simulation smoke test
         shell: bash
         run: |
           set +e
-          xvfb-run -a godot --path . --rendering-method gl_compatibility --script res://tests/smoke_test.gd 2>&1 | tee smoke-test.log
+          ALSA_CONFIG_PATH=/tmp/alsa-null.conf xvfb-run -a godot --path . --rendering-method gl_compatibility --script res://tests/smoke_test.gd 2>&1 | tee smoke-test.log
           result=${PIPESTATUS[0]}
           echo "SMOKE_TEST_EXIT=${result}"
           exit "${result}"
