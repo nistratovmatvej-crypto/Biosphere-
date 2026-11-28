@@ -219,7 +219,7 @@ func _visual_scale(plant: Dictionary, species: Dictionary) -> float:
 
 func _seed_population() -> void:
  var attempts := 0
- var target_population: int = clampi(int(world.tree_count),40,MAX_POPULATION)
+ var target_population: int = clampi(int(world.initial_plant_count),40,MAX_POPULATION)
  while plants.size() < target_population and attempts < target_population * 12:
   attempts += 1
   var x := rng.randf_range(-world.world_size*0.46,world.world_size*0.46)
