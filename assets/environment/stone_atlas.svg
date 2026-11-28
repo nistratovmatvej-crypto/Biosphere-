@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<defs><pattern id="fracture" width="128" height="128" patternUnits="userSpaceOnUse">
+<path d="M-10 32l34 8 17-21 28 11 16-19 52 12M8 112l27-25 22 8 24-24 37 11M78-8l-5 30 20 16-10 25 20 22" fill="none" stroke="#77766c" stroke-width="3" opacity=".18"/>
+<circle cx="21" cy="70" r="3" fill="#fff" opacity=".32"/><circle cx="106" cy="43" r="4" fill="#666" opacity=".18"/>
+</pattern></defs>
+<rect width="512" height="512" fill="#bdbbad"/>
+<path d="M0 70q90-55 178-2t170-14 164 22v120q-100-40-180 7t-178-8T0 220z" fill="#777d72" opacity=".17"/>
+<path d="M0 340q110-80 212-20t150-10 150 20v182H0z" fill="#e2d8c2" opacity=".28"/>
+<rect width="512" height="512" fill="url(#fracture)"/>
+<g fill="#7d8875" opacity=".18"><ellipse cx="80" cy="210" rx="24" ry="10"/><ellipse cx="375" cy="285" rx="32" ry="13"/><ellipse cx="275" cy="90" rx="18" ry="8"/></g>
+</svg>
