@@ -294,7 +294,7 @@ func _update_soil() -> void:
  var next_fertility := fertility.duplicate()
  for z in range(1,world.grid_resolution):
   for x in range(1,world.grid_resolution):
-   var index := world._index(x,z)
+   var index: int = world._index(x,z)
    var biome := int(world.biomes[index])
    var water_value := float(world.water[index])
    var average := (moisture[world._index(x-1,z)]+moisture[world._index(x+1,z)]+moisture[world._index(x,z-1)]+moisture[world._index(x,z+1)])*0.25
