@@ -483,8 +483,38 @@ func _rebuild_water() -> void:
 	_water_root.add_child(instance)
 
 func _create_hud() -> void:
-	var layer:=CanvasLayer.new()
-	layer.name="HUD"
+	var layer := CanvasLayer.new()
+	layer.name = "HUD"
+	var theme := Theme.new()
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.075,0.105,0.086,0.94)
+	panel_style.border_color = Color(0.38,0.49,0.34,0.82)
+	panel_style.set_border_width_all(1)
+	panel_style.set_corner_radius_all(12)
+	panel_style.content_margin_left = 12
+	panel_style.content_margin_right = 12
+	panel_style.content_margin_top = 10
+	panel_style.content_margin_bottom = 10
+	var button_style := StyleBoxFlat.new()
+	button_style.bg_color = Color(0.15,0.21,0.16,1.0)
+	button_style.set_corner_radius_all(7)
+	button_style.content_margin_left = 8
+	button_style.content_margin_right = 8
+	button_style.content_margin_top = 5
+	button_style.content_margin_bottom = 5
+	var button_hover := button_style.duplicate()
+	button_hover.bg_color = Color(0.24,0.34,0.24,1.0)
+	var button_pressed := button_style.duplicate()
+	button_pressed.bg_color = Color(0.35,0.48,0.30,1.0)
+	theme.set_stylebox("panel","PanelContainer",panel_style)
+	theme.set_stylebox("normal","Button",button_style)
+	theme.set_stylebox("hover","Button",button_hover)
+	theme.set_stylebox("pressed","Button",button_pressed)
+	theme.set_color("font_color","Label",Color(0.88,0.91,0.82))
+	theme.set_color("font_color","Button",Color(0.88,0.91,0.82))
+	theme.set_color("font_hover_color","Button",Color(1.0,1.0,0.94))
+	theme.set_color("font_pressed_color","Button",Color(1.0,1.0,0.94))
+	layer.theme = theme
 	add_child(layer)
 	var top:=PanelContainer.new()
 	top.position=Vector2(18,18)
