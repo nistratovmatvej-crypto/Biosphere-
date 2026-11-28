@@ -63,35 +63,62 @@ func _build_species_meshes() -> void:
   material.cull_mode = BaseMaterial3D.CULL_DISABLED
   material.vertex_color_use_as_albedo = true
   materials[species.id] = material
-  meshes[species.id] = _create_species_mesh(int(species.kind), species.color)
+  meshes[species.id] = _create_species_mesh(String(species.id),int(species.kind), species.color)
 
-func _create_species_mesh(kind: int, color: Color) -> Mesh:
+func _create_species_mesh(species_id: String, kind: int, color: Color) -> Mesh:
  var surface := SurfaceTool.new()
  surface.begin(Mesh.PRIMITIVE_TRIANGLES)
  match kind:
   0:
-   _add_cylinder(surface, 0.10, 0.16, 1.35, Color(0.31,0.22,0.14))
-   _add_ellipsoid(surface, Vector3(0,1.70,0), Vector3(0.76,0.82,0.72), color)
-   _add_ellipsoid(surface, Vector3(-0.34,2.08,0.10), Vector3(0.55,0.62,0.56), color.lightened(0.07))
-   _add_ellipsoid(surface, Vector3(0.34,2.02,-0.12), Vector3(0.55,0.60,0.55), color.darkened(0.06))
+   if species_id == "birch":
+    _add_cylinder(surface,0.075,0.09,2.1,Color(0.78,0.75,0.62))
+    _add_ellipsoid(surface,Vector3(0,2.25,0),Vector3(0.46,0.92,0.43),color)
+    _add_ellipsoid(surface,Vector3(-0.16,2.62,0.04),Vector3(0.35,0.58,0.34),color.lightened(0.08))
+   elif species_id == "willow":
+    _add_cylinder(surface,0.12,0.17,1.55,Color(0.32,0.23,0.15))
+    _add_ellipsoid(surface,Vector3(0,1.92,0),Vector3(0.94,0.48,0.86),color)
+    for branch in range(7):
+     var angle := TAU * float(branch) / 7.0
+     _add_blade(surface,angle,1.15,color.darkened(0.04))
+   else:
+    _add_cylinder(surface,0.10,0.16,1.35,Color(0.31,0.22,0.14))
+    _add_ellipsoid(surface,Vector3(0,1.70,0),Vector3(0.76,0.82,0.72),color)
+    _add_ellipsoid(surface,Vector3(-0.34,2.08,0.10),Vector3(0.55,0.62,0.56),color.lightened(0.07))
+    _add_ellipsoid(surface,Vector3(0.34,2.02,-0.12),Vector3(0.55,0.60,0.55),color.darkened(0.06))
   1:
-   _add_cylinder(surface, 0.09, 0.15, 1.25, Color(0.30,0.21,0.14))
-   for layer in range(4):
-    _add_cone(surface, 0.82 - layer * 0.14, 1.25 - layer * 0.12, 0.78 - layer * 0.13, color.darkened(layer * 0.045), 9, 0.92 + layer * 0.45)
+   _add_cylinder(surface,0.09,0.15,1.25,Color(0.30,0.21,0.14))
+   var layers := 5 if species_id == "spruce" else 4
+   for layer in range(layers):
+    var layer_width := (0.72 if species_id == "spruce" else 0.88) - layer * (0.13 if species_id == "spruce" else 0.16)
+    _add_cone(surface,layer_width,1.20-layer*0.11,layer_width,color.darkened(layer*0.05),10,0.88+layer*0.40)
   2:
    for blade in range(9):
     var angle := TAU * float(blade) / 9.0
     _add_blade(surface, angle, 0.82 + float(blade % 3) * 0.09, color.lightened(float(blade % 3) * 0.035))
   3:
-   for blade in range(11):
-    var angle := TAU * float(blade) / 11.0
-    _add_blade(surface, angle, 0.50 + float(blade % 4) * 0.11, color.lightened(float(blade % 3) * 0.04))
+   if species_id == "cattail":
+    for stalk in range(5):
+     var angle := TAU * float(stalk) / 5.0
+     var end := Vector3(cos(angle)*0.22,1.05+float(stalk%2)*0.12,sin(angle)*0.22)
+     _add_stem(surface,Vector3(cos(angle)*0.08,0,sin(angle)*0.08),end,Color(0.31,0.42,0.22))
+     _add_ellipsoid(surface,end+Vector3.UP*0.12,Vector3(0.055,0.19,0.055),Color(0.35,0.22,0.13))
+   elif species_id == "reed":
+    for stalk in range(8):
+     var angle := TAU * float(stalk) / 8.0
+     _add_stem(surface,Vector3(cos(angle)*0.08,0,sin(angle)*0.08),Vector3(cos(angle)*0.15,0.92,sin(angle)*0.15),color)
+   else:
+    for blade in range(11):
+     var angle := TAU * float(blade) / 11.0
+     _add_blade(surface,angle,0.50+float(blade%4)*0.11,color.lightened(float(blade%3)*0.04))
   4:
-   for stem in range(5):
-    var angle := TAU * float(stem) / 5.0
-    var center := Vector3(cos(angle) * 0.12, 0, sin(angle) * 0.12)
-    _add_stem(surface, center, Vector3(cos(angle) * 0.16, 0.46, sin(angle) * 0.16), Color(0.27,0.39,0.20))
-    _add_ellipsoid(surface, Vector3(cos(angle) * 0.16, 0.47, sin(angle) * 0.16), Vector3(0.11,0.11,0.11), color)
+   var flower_count := 10 if species_id == "heather" else 5
+   for stem in range(flower_count):
+    var angle := TAU * float(stem) / float(flower_count)
+    var center := Vector3(cos(angle)*0.12,0,sin(angle)*0.12)
+    var flower_height := 0.32 if species_id == "heather" else 0.46
+    _add_stem(surface,center,Vector3(cos(angle)*0.16,flower_height,sin(angle)*0.16),Color(0.27,0.39,0.20))
+    var flower_size := 0.065 if species_id == "heather" else 0.11
+    _add_ellipsoid(surface,Vector3(cos(angle)*0.16,flower_height+0.01,sin(angle)*0.16),Vector3(flower_size,flower_size,flower_size),color)
   5:
    for clump in range(7):
     var angle := TAU * float(clump) / 7.0
