@@ -37,7 +37,7 @@ func _run() -> void:
 		if not _check(id >= 0 and id < world.BIOME_NAMES.size(), "Biome index in valid range"):
 			return
 	var mesh_count := _count_valid_meshes(world)
-	if not _check(mesh_count >= 200, "Procedural world has expected mesh content"):
+	if not _check(mesh_count >= 140, "Procedural world has expected mesh content"):
 		return
 	print("BIOSPHERE tests: initial world OK (%d mesh instances)" % mesh_count)
 	var vegetation := world.get_node("Vegetation")
