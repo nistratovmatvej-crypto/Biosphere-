@@ -243,7 +243,9 @@ func _run() -> void:
 	clock.set_paused(true)
 
 	print("BIOSPHERE tests: PASS")
-	world.queue_free()
+	world.free()
+	world = null
+	await process_frame
 	await process_frame
 	quit(0)
 
