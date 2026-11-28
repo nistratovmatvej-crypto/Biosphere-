@@ -111,6 +111,7 @@ func _run() -> void:
 	world.undo_edit()
 	if not _check(world.biomes[center] == original_biome, "Undo restores painted biome"):
 		return
+	var original_water: float = world.water[center]
 	world._tool = "Water"
 	world._apply_tool_at_world(Vector3.ZERO)
 	if not _check(world.water[center] > 0.0, "Water brush changes local water data"):
@@ -118,7 +119,7 @@ func _run() -> void:
 	if not _check(world._water_root.get_child_count() > 0, "Water surface mesh is created"):
 		return
 	world.undo_edit()
-	if not _check(is_equal_approx(world.water[center], 0.0), "Undo removes painted water"):
+	if not _check(is_equal_approx(world.water[center], original_water), "Undo restores previous water depth"):
 		return
 	print("BIOSPHERE tests: terrain brush, biome paint, water, undo/redo OK")
 
