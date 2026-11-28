@@ -4,7 +4,7 @@
 
 ## Current status
 
-**Phase 1 — technical foundation: complete (headless CI verified)**  
+**Phase 1 — technical foundation: complete (automated Godot CI verified)**  
 **Phase 2 — World Builder: implemented and headless CI verified**  
 **Phase 3 — Vegetation: implemented; headless CI validation active**
 
@@ -34,7 +34,7 @@ Phase 3 adds a data-driven plant catalog (12 species), individual plant state, s
 2. Clone this repository.
 3. Import the project by opening the repository folder in Godot.
 4. Run the project with **F6/F5** or the Play button.
-5. Select the root `BIOSPHERE` node to adjust `world_size`, `grid_resolution`, `tree_count`, `rock_count` and `world_seed` in the Inspector.
+5. Select the root `BIOSPHERE` node to adjust `world_size`, `grid_resolution`, `initial_plant_count`, `rock_count` and `world_seed` in the Inspector.
 
 ## World editor controls
 
