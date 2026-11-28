@@ -366,11 +366,14 @@ func _screen_to_world_ground(pos: Vector2) -> Vector3:
 	return hit.position
 
 func _apply_tool(screen_pos: Vector2) -> void:
-	_apply_tool_at_world(_screen_to_world_ground(screen_pos))
+	var point := _screen_to_world_ground(screen_pos)
+	if point == Vector3.ZERO:
+		return
+	_apply_tool_at_world(point)
 
 func _apply_tool_at_world(point: Vector3) -> void:
 	var half := world_size*0.5
-	if point == Vector3.ZERO or abs(point.x)>half or abs(point.z)>half:
+	if abs(point.x)>half or abs(point.z)>half:
 		return
 	var gx := clampi(roundi((point.x+half)/world_size*grid_resolution),0,grid_resolution)
 	var gz := clampi(roundi((point.z+half)/world_size*grid_resolution),0,grid_resolution)
