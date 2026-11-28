@@ -1,6 +1,6 @@
 # BIOSPHERE
 
-**BIOSPHERE** is a single-player ecosystem simulation sandbox for Windows. Create a landscape, introduce life, and observe how a living world changes over time.
+**BIOSPHERE** is a single-player ecosystem simulation sandbox for Windows and Android. Create a landscape, introduce life, and observe how a living world changes over time.
 
 ## Current status
 
@@ -35,16 +35,27 @@ Phase 2 is a verified functional editor foundation. Plant/animal simulation, dee
 4. Run the project with **F6/F5** or the Play button.
 5. Select the root `BIOSPHERE` node to adjust `world_size`, `grid_resolution`, `tree_count`, `rock_count` and `world_seed` in the Inspector.
 
-## Prototype controls
+## World editor controls
 
+### Desktop
 | Input | Action |
 |---|---|
 | WASD | Move camera |
-| Middle mouse drag | Rotate camera |
+| Middle mouse drag | Orbit camera |
 | Mouse wheel | Zoom |
+| Left click | Apply selected editor brush |
 | Space | Pause / resume simulation |
 | 1 / 2 / 3 | Set simulation speed to 1× / 2× / 4× |
 
+### Touch
+| Gesture | Action |
+|---|---|
+| Tap | Apply selected brush |
+| One-finger drag | Pan camera |
+| Pinch | Zoom |
+| Two-finger move | Orbit camera |
+
+Editor tools: Raise, Lower, Smooth, Flatten, Biome, Water, Erase Water. Undo/redo, Save and Load are available in the editor panel.
 ## Project structure
 
 ```
