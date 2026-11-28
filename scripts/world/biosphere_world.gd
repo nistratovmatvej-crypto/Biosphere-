@@ -109,6 +109,24 @@ func _generated_height(x: float, z: float) -> float:
 	var ridge := maxf(0.0, sin(x * 0.075 + z * 0.045)) * 1.0
 	return 1.55 + broad + detail + ridge + _terrain_noise.get_noise_2d(x,z) * 1.35
 
+func _exit_tree() -> void:
+	if is_instance_valid(_terrain_mesh_instance) and _terrain_mesh_instance.material_override is ShaderMaterial:
+		(_terrain_mesh_instance.material_override as ShaderMaterial).set_shader_parameter("ground_atlas",null)
+	if _water_material is ShaderMaterial:
+		(_water_material as ShaderMaterial).set_shader_parameter("water_atlas",null)
+	var vegetation := get_node_or_null("Vegetation")
+	if vegetation:
+		for foliage_material in vegetation.materials.values():
+			if foliage_material is ShaderMaterial:
+				foliage_material.set_shader_parameter("foliage_atlas",null)
+	for stone in get_tree().get_nodes_in_group("biosphere_stone"):
+		if is_instance_valid(stone) and stone.material_override is ShaderMaterial:
+			(stone.material_override as ShaderMaterial).set_shader_parameter("stone_atlas",null)
+	for deadwood in get_tree().get_nodes_in_group("biosphere_deadwood"):
+		if is_instance_valid(deadwood) and deadwood.material_override is StandardMaterial3D:
+			(deadwood.material_override as StandardMaterial3D).albedo_texture = null
+	_texture_cache.clear()
+
 func _load_svg_texture(path: String) -> Texture2D:
 	if _texture_cache.has(path):
 		return _texture_cache[path] as Texture2D
