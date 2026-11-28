@@ -47,4 +47,4 @@ The current implemented foundation includes:
 - Simulation clock with pause/speed.
 - Headless smoke/regression test covering world generation, editing, water, undo/redo, persistence, and clock.
 
-Organism simulation, full vegetation life cycles, production art, advanced hydrology, and platform-device verification remain future work.
+Phase 3 now includes a dedicated data-driven `VegetationSystem`: shared species definitions, plant individual state, environment suitability, growth and stress, aging/mortality, seed reproduction/spread, biome/water response, soil moisture/fertility feedback, seasonal slowdown, population summaries, inspection and save serialization. Render meshes are procedural and generated per species type. Plant state remains owned by the simulation node; terrain/biome/water arrays are read as environment input. Animal simulation, detailed soil/nutrient cycles, pollination, advanced hydrology, production art, and platform-device verification remain future work.
