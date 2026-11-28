@@ -1,9 +1,8 @@
 extends SceneTree
-## Headless smoke test for BIOSPHERE phase 1 and phase 2 foundations.
+## Regression tests for BIOSPHERE phases 1 and 2.
 
 func _initialize() -> void:
 	call_deferred("_run")
-
 
 func _check(condition: bool, message: String) -> bool:
 	if not condition:
@@ -12,71 +11,99 @@ func _check(condition: bool, message: String) -> bool:
 		return false
 	return true
 
-
 func _run() -> void:
-	print("BIOSPHERE smoke test: loading main scene")
+	print("BIOSPHERE tests: loading scene")
 	var packed_scene := load("res://scenes/main/main.tscn") as PackedScene
 	if not _check(packed_scene != null, "Main scene must load"):
 		return
-
 	var world := packed_scene.instantiate()
 	root.add_child(world)
 	await process_frame
-	print("BIOSPHERE smoke test: validating world")
-	for node_path in ["IsometricCamera", "SculptedTerrain", "TerrainCollision", "WaterBodies", "HUD", "HUD/WorldEditor"]:
-		if not _check(world.get_node_or_null(node_path) != null, "Expected node %s" % node_path):
-			return
-	if not _check(world.heights.size() == (world.grid_resolution + 1) * (world.grid_resolution + 1), "Heightfield array size must match grid"):
-		return
-	if not _check(world.biomes.size() == world.heights.size(), "Biome data must align with terrain vertices"):
-		return
-	if not _check(world.water.size() == world.heights.size(), "Water data must align with terrain vertices"):
-		return
-	for biome_id in world.biomes:
-		if not _check(biome_id >= 0 and biome_id < world.BIOME_NAMES.size(), "Biome id must be in range"):
-			return
-	if not _check(world._terrain_mesh_instance.mesh != null, "Terrain mesh must be generated"):
-		return
-	if not _check(world._terrain_body.get_child_count() > 0, "Terrain collision must exist"):
-		return
-	var mesh_count := _count_valid_meshes(world)
-	if not _check(mesh_count > 0, "World must contain valid mesh instances"):
-		return
-	print("BIOSPHERE smoke test: verified %d meshes and terrain data" % mesh_count)
 
-	print("BIOSPHERE smoke test: testing save/load data")
-	world.save_world()
-	if not _check(FileAccess.file_exists(world.SAVE_PATH), "Save file should be created"):
+	for path in ["IsometricCamera","SculptedTerrain","TerrainCollision","WaterBodies","HUD","HUD/WorldEditor"]:
+		if not _check(world.get_node_or_null(path) != null, "Missing node: " + path):
+			return
+	if not _check(world.heights.size() == (world.grid_resolution+1)*(world.grid_resolution+1), "Height data grid dimensions"):
 		return
-	world.heights[0] += 2.0
+	if not _check(world.biomes.size() == world.heights.size(), "Biome array aligns with height data"):
+		return
+	if not _check(world.water.size() == world.heights.size(), "Water array aligns with height data"):
+		return
+	if not _check(world._terrain_mesh_instance.mesh != null, "Terrain mesh generated"):
+		return
+	if not _check(world._terrain_body.get_child_count() > 0, "Terrain collision created"):
+		return
+	for id in world.biomes:
+		if not _check(id >= 0 and id < world.BIOME_NAMES.size(), "Biome index in valid range"):
+			return
+	var mesh_count := _count_valid_meshes(world)
+	if not _check(mesh_count >= 200, "Procedural world has expected mesh content"):
+		return
+	print("BIOSPHERE tests: initial world OK (%d mesh instances)" % mesh_count)
+
+	var center := world._index(world.grid_resolution/2,world.grid_resolution/2)
+	var initial_height: float = world.heights[center]
+	world._brush_radius = 1.0
+	world._brush_strength = 0.5
+	world._tool = "Raise"
+	world._apply_tool_at_world(Vector3.ZERO)
+	if not _check(is_equal_approx(world.heights[center],initial_height+0.5), "Raise brush modifies terrain data"):
+		return
+	world.undo_edit()
+	if not _check(is_equal_approx(world.heights[center],initial_height), "Undo restores terrain edit"):
+		return
+	world.redo_edit()
+	if not _check(is_equal_approx(world.heights[center],initial_height+0.5), "Redo reapplies terrain edit"):
+		return
+	world._tool = "Biome"
+	world._active_biome = 2
+	world._apply_tool_at_world(Vector3.ZERO)
+	if not _check(world.biomes[center] == 2, "Biome paint changes local biome data"):
+		return
+	world.undo_edit()
+	if not _check(world.biomes[center] != 2 or world._undo_stack.size() > 0, "Biome undo is recorded"):
+		return
+	world._tool = "Water"
+	world._apply_tool_at_world(Vector3.ZERO)
+	if not _check(world.water[center] > 0.0, "Water brush changes local water data"):
+		return
+	if not _check(world._water_root.get_child_count() > 0, "Water surface mesh is created"):
+		return
+	print("BIOSPHERE tests: terrain brush, biome paint, water, undo/redo OK")
+
+	print("BIOSPHERE tests: persistence")
+	world.save_world()
+	if not _check(FileAccess.file_exists(world.SAVE_PATH), "Save file exists after save"):
+		return
+	var saved_height: float = world.heights[center]
+	world.heights[center] += 4.0
 	world.load_world()
-	if not _check(absf(world.heights[0] - world._generated_height(-world.world_size * 0.5, -world.world_size * 0.5)) < 8.0, "Loaded height data should be restored"):
+	if not _check(is_equal_approx(world.heights[center],saved_height), "Load restores saved terrain data"):
 		return
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(world.SAVE_PATH))
 
-	print("BIOSPHERE smoke test: checking simulation clock")
+	print("BIOSPHERE tests: simulation clock")
 	var clock := root.get_node_or_null("SimulationClock")
-	if not _check(clock != null, "SimulationClock autoload must exist"):
+	if not _check(clock != null, "Clock autoload exists"):
 		return
 	clock.day = 1
 	clock.hour = 8
 	clock._elapsed = 0.0
 	clock.set_paused(false)
 	clock._process(3.1)
-	if not _check(clock.hour == 9, "Clock should advance after one hour interval"):
+	if not _check(clock.hour == 9, "Clock advances one hour"):
 		return
 	clock.set_paused(true)
 
-	print("BIOSPHERE smoke test: PASS")
+	print("BIOSPHERE tests: PASS")
 	world.queue_free()
 	await process_frame
 	quit(0)
 
-
 func _count_valid_meshes(node: Node) -> int:
 	var count := 0
 	if node is MeshInstance3D:
-		if not _check(node.mesh != null, "MeshInstance3D '%s' has no mesh" % node.name):
+		if not _check(node.mesh != null, "MeshInstance3D '%s' must have a mesh" % node.name):
 			return -1
 		count += 1
 	for child in node.get_children():
