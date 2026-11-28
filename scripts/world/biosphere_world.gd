@@ -563,9 +563,10 @@ func _create_hud() -> void:
 	bv.add_child(_status_label)
 
 func _create_editor() -> void:
-	var hud:=get_node("HUD/Root")
+	var hud:=get_node("HUD")
 	var panel:=PanelContainer.new()
 	panel.name="WorldEditor"
+	panel.theme = get_node("HUD/Root").theme
 	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	panel.position=Vector2(-12,-332)
 	panel.custom_minimum_size=Vector2(320,340)
