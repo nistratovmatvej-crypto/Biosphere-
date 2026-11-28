@@ -87,6 +87,9 @@ func _init_data() -> void:
 			heights[idx] = _generated_height(wx,wz)
 			var zone := _biome_noise.get_noise_2d(wx,wz)
 			biomes[idx] = 3 if heights[idx] > 3.8 else (4 if zone < -0.36 else (2 if zone < -0.08 else (1 if zone < 0.32 else 0)))
+			var lake_shape := pow(wx / 8.5, 2.0) + pow((wz + 5.0) / 5.8, 2.0)
+			if lake_shape < 1.0 and heights[idx] < 3.4:
+				water[idx] = 0.16 + (1.0-lake_shape)*0.08
 
 func _index(x: int, z: int) -> int:
 	return z * (grid_resolution + 1) + x
@@ -568,29 +571,71 @@ func _update_editor_label() -> void:
 		_editor_label.text="%s · %s · Radius %.1f · Strength %.1f" % ["EDIT" if _edit_mode else "VIEW",_tool,_brush_radius,_brush_strength]
 
 func save_world() -> void:
-	var data={"size":world_size,"resolution":grid_resolution,"seed":world_seed,"heights":Array(heights),"biomes":Array(biomes),"water":Array(water),"vegetation":get_node("Vegetation").serialize()}
-	var f:=FileAccess.open(SAVE_PATH,FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(data))
-		_editor_label.text="Saved: "+SAVE_PATH
+	var data := {"format_version":2,"size":world_size,"resolution":grid_resolution,"seed":world_seed,"heights":Array(heights),"biomes":Array(biomes),"water":Array(water),"vegetation":get_node("Vegetation").serialize()}
+	var temporary_path := SAVE_PATH + ".tmp"
+	var file := FileAccess.open(temporary_path,FileAccess.WRITE)
+	if file == null:
+		_editor_label.text = "Save failed · " + error_string(FileAccess.get_open_error())
+		return
+	file.store_string(JSON.stringify(data))
+	file.flush()
+	file.close()
+	var directory := DirAccess.open("user://")
+	if directory == null:
+		_editor_label.text = "Save failed · storage unavailable"
+		return
+	if FileAccess.file_exists(SAVE_PATH):
+		directory.remove(SAVE_PATH.get_file())
+	var rename_error := directory.rename(temporary_path.get_file(),SAVE_PATH.get_file())
+	if rename_error != OK:
+		_editor_label.text = "Save failed · " + error_string(rename_error)
+		return
+	_editor_label.text = "World saved · " + SAVE_PATH.get_file()
 
 func load_world() -> void:
-	if not FileAccess.file_exists(SAVE_PATH): return
-	var f:=FileAccess.open(SAVE_PATH,FileAccess.READ)
-	if not f: return
-	var parsed=JSON.parse_string(f.get_as_text())
-	if typeof(parsed)!=TYPE_DICTIONARY: return
-	if int(parsed.get("resolution",-1))!=grid_resolution or float(parsed.get("size",-1))!=world_size: return
-	if not parsed.has("heights") or not parsed.has("biomes") or not parsed.has("water"): return
-	if parsed.heights.size()!=heights.size() or parsed.biomes.size()!=biomes.size() or parsed.water.size()!=water.size(): return
-	heights=PackedFloat32Array(parsed.heights)
-	biomes=PackedInt32Array(parsed.biomes)
-	water=PackedFloat32Array(parsed.water)
+	if not FileAccess.file_exists(SAVE_PATH):
+		_editor_label.text = "No saved world found"
+		return
+	var file := FileAccess.open(SAVE_PATH,FileAccess.READ)
+	if file == null:
+		_editor_label.text = "Load failed · " + error_string(FileAccess.get_open_error())
+		return
+	var parsed = JSON.parse_string(file.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		_editor_label.text = "Load failed · invalid save format"
+		return
+	if int(parsed.get("format_version",1)) > 2 or int(parsed.get("resolution",-1)) != grid_resolution or not is_equal_approx(float(parsed.get("size",-1)),world_size):
+		_editor_label.text = "Load failed · incompatible world dimensions"
+		return
+	if not parsed.has("heights") or not parsed.has("biomes") or not parsed.has("water") or not parsed.has("vegetation"):
+		_editor_label.text = "Load failed · incomplete world data"
+		return
+	if parsed.heights.size() != heights.size() or parsed.biomes.size() != biomes.size() or parsed.water.size() != water.size():
+		_editor_label.text = "Load failed · damaged world arrays"
+		return
+	for value in parsed.heights:
+		if not is_finite(float(value)):
+			_editor_label.text = "Load failed · invalid terrain values"
+			return
+	for value in parsed.biomes:
+		if int(value) < 0 or int(value) >= BIOME_NAMES.size():
+			_editor_label.text = "Load failed · invalid biome values"
+			return
+	for value in parsed.water:
+		if float(value) < 0.0 or float(value) > 2.0:
+			_editor_label.text = "Load failed · invalid water values"
+			return
+	if not get_node("Vegetation").load_data(parsed.vegetation):
+		_editor_label.text = "Load failed · invalid vegetation data"
+		return
+	heights = PackedFloat32Array(parsed.heights)
+	biomes = PackedInt32Array(parsed.biomes)
+	water = PackedFloat32Array(parsed.water)
 	_rebuild_terrain()
 	_rebuild_water()
-	if parsed.has("vegetation"):
-		get_node("Vegetation").load_data(parsed.vegetation)
-	_editor_label.text="World loaded"
+	_undo_stack.clear()
+	_redo_stack.clear()
+	_editor_label.text = "World loaded · all systems restored"
 
 func _capture_state() -> Dictionary:
 	return {"heights": heights.duplicate(), "biomes": biomes.duplicate(), "water": water.duplicate()}
