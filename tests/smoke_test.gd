@@ -247,7 +247,8 @@ func _run() -> void:
 	world = null
 	await process_frame
 	await process_frame
-	RenderingServer.sync()
+	await process_frame
+	await process_frame
 	await process_frame
 	quit(0)
 
