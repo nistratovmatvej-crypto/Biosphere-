@@ -23,8 +23,14 @@ jobs:
           chmod +x /tmp/godot/Godot_v4.3-stable_linux.x86_64
           sudo ln -s /tmp/godot/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
           godot --version
+      - name: Configure silent audio output
+        run: |
+          cat > /tmp/alsa-null.conf <<'EOF'
+          pcm.!default { type null }
+          ctl.!default { type hw card 0 }
+          EOF
       - name: Import project and parse scripts
-        run: xvfb-run -a godot --audio-driver Dummy --path . --rendering-method gl_compatibility --editor --quit
+        run: ALSA_CONFIG_PATH=/tmp/alsa-null.conf xvfb-run -a godot --path . --rendering-method gl_compatibility --editor --quit
       - name: Launch main scene headlessly
         run: xvfb-run -a godot --path . --rendering-method gl_compatibility --quit-after 3
       - name: Run world and simulation smoke test
