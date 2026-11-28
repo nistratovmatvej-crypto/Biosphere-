@@ -174,7 +174,7 @@ func _vertex(x: int, z: int) -> Vector3:
 	return Vector3(wx, heights[_index(x,z)], wz)
 
 func _add_vertex(st: SurfaceTool, v: Vector3, gx: int, gz: int) -> void:
-	var col := BIOME_COLORS[biomes[_index(gx,gz)]]
+	var col: Color = BIOME_COLORS[biomes[_index(gx,gz)]]
 	var variation := 0.018 * sin(v.x * 0.8 + v.z * 0.55)
 	st.set_color(col.lightened(variation))
 	st.add_vertex(v)
@@ -520,8 +520,8 @@ func undo_edit() -> void:
 	_editor_label.text="Undo unavailable: edits are saved per world. Use Load to restore saved state."
 
 func _on_clock_changed(day:int,hour:int,season:String) -> void:
+	var state: String = "PAUSED" if SimulationClock.paused else "RUNNING ×%.1f" % SimulationClock.speed_multiplier
 	if _clock_label:
-		var state="PAUSED" if SimulationClock.paused else "RUNNING ×%.1f" % SimulationClock.speed_multiplier
 	_clock_label.text="%s · %02d:00 · %s" % ["DAY %03d" % day,hour,season.to_upper()]
 	if _status_label:
 		_status_label.text="%s  ·  Space pause  ·  1/2/3 speed  ·  Touch drag/pinch" % state
