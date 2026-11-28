@@ -384,7 +384,7 @@ func inspect(x: float, z: float, radius: float = 3.0) -> Dictionary:
  return {"id":selected.id,"species":species.name,"stage":selected.stage,"age_days":selected.age_days,"health":selected.health,"energy":selected.energy,"stress":selected.stress,"position":Vector3(selected.x,world._height_at_world(float(selected.x),float(selected.z)),selected.z),"environment":_environment_at(float(selected.x),float(selected.z),species)}
 
 func serialize() -> Dictionary:
- return {"version":2,"next_id":next_id,"simulation_ticks":_simulation_ticks,"rng_state":rng.state,"plants":plants.duplicate(true),"moisture":Array(moisture),"fertility":Array(fertility)}
+ return {"version":2,"next_id":next_id,"simulation_ticks":_simulation_ticks,"rng_state":str(rng.state),"plants":plants.duplicate(true),"moisture":Array(moisture),"fertility":Array(fertility)}
 
 func load_data(data: Dictionary) -> bool:
  var expected: int = (world.grid_resolution+1)*(world.grid_resolution+1)
