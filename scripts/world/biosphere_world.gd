@@ -522,6 +522,6 @@ func undo_edit() -> void:
 func _on_clock_changed(day:int,hour:int,season:String) -> void:
 	var state: String = "PAUSED" if SimulationClock.paused else "RUNNING ×%.1f" % SimulationClock.speed_multiplier
 	if _clock_label:
-	_clock_label.text="%s · %02d:00 · %s" % ["DAY %03d" % day,hour,season.to_upper()]
+		_clock_label.text="%s · %02d:00 · %s" % ["DAY %03d" % day,hour,season.to_upper()]
 	if _status_label:
 		_status_label.text="%s  ·  Space pause  ·  1/2/3 speed  ·  Touch drag/pinch" % state
