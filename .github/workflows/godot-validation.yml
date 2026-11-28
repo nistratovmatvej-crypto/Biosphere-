@@ -17,21 +17,21 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install -y unzip libx11-6 libxcursor1 libxinerama1 libxrandr2 libxi6 libgl1
+          sudo apt-get install -y unzip xvfb libx11-6 libxcursor1 libxinerama1 libxrandr2 libxi6 libgl1
           curl -fsSL "https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip" -o /tmp/godot.zip
           unzip -q /tmp/godot.zip -d /tmp/godot
           chmod +x /tmp/godot/Godot_v4.3-stable_linux.x86_64
           sudo ln -s /tmp/godot/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
           godot --version
       - name: Import project and parse scripts
-        run: godot --headless --path . --editor --quit
+        run: xvfb-run -a godot --path . --rendering-method gl_compatibility --editor --quit
       - name: Launch main scene headlessly
-        run: godot --headless --path . --quit-after 3
+        run: xvfb-run -a godot --path . --rendering-method gl_compatibility --quit-after 3
       - name: Run world and simulation smoke test
         shell: bash
         run: |
           set +e
-          godot --headless --path . --script res://tests/smoke_test.gd 2>&1 | tee smoke-test.log
+          xvfb-run -a godot --path . --rendering-method gl_compatibility --script res://tests/smoke_test.gd 2>&1 | tee smoke-test.log
           result=${PIPESTATUS[0]}
           echo "SMOKE_TEST_EXIT=${result}"
           exit "${result}"
