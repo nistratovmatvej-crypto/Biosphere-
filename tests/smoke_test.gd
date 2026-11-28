@@ -55,19 +55,23 @@ func _run() -> void:
 	world.redo_edit()
 	if not _check(is_equal_approx(world.heights[center],initial_height+0.5), "Redo reapplies terrain edit"):
 		return
+	var original_biome: int = world.biomes[center]
 	world._tool = "Biome"
 	world._active_biome = 2
 	world._apply_tool_at_world(Vector3.ZERO)
 	if not _check(world.biomes[center] == 2, "Biome paint changes local biome data"):
 		return
 	world.undo_edit()
-	if not _check(world.biomes[center] != 2 or world._undo_stack.size() > 0, "Biome undo is recorded"):
+	if not _check(world.biomes[center] == original_biome, "Undo restores painted biome"):
 		return
 	world._tool = "Water"
 	world._apply_tool_at_world(Vector3.ZERO)
 	if not _check(world.water[center] > 0.0, "Water brush changes local water data"):
 		return
 	if not _check(world._water_root.get_child_count() > 0, "Water surface mesh is created"):
+		return
+	world.undo_edit()
+	if not _check(is_equal_approx(world.water[center], 0.0), "Undo removes painted water"):
 		return
 	print("BIOSPHERE tests: terrain brush, biome paint, water, undo/redo OK")
 
