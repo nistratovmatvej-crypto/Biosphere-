@@ -77,7 +77,8 @@ func _species_for(x:float,z:float)->int:
 func _env(x:float,z:float,s:Dictionary)->Dictionary:
  var cell=_cell(x,z);var b=_biome(x,z)
  var m=clampf(moisture[cell]+(0.18 if world.water[cell]>0.04 or b==2 else 0.0),0,1)
- var l=clampf(1.0-(0.35 if b==1 else 0.18 if b==2 else 0.0),0.12,1)
+ var shade=0.35 if b==1 else 0.18 if b==2 else 0.0
+ var l=clampf(1.0-shade,0.12,1)
  var f=clampf(1.0-abs(m-s.moisture),0,1)*clampf(1.0-abs(l-s.light),0,1)*clampf(1.0-abs(fertility[cell]-0.48),0,1)
  return {"cell":cell,"moisture":m,"light":l,"fitness":f}
 func _spawn(si:int,x:float,z:float,age:float)->int:
