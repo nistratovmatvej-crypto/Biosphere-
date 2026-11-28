@@ -57,11 +57,31 @@ func _exit_tree() -> void:
 
 func _build_species_meshes() -> void:
  for species in SPECIES:
-  var material := StandardMaterial3D.new()
-  material.albedo_color = species.color
-  material.roughness = 0.94
-  material.cull_mode = BaseMaterial3D.CULL_DISABLED
-  material.vertex_color_use_as_albedo = true
+  var foliage_shader := Shader.new()
+  foliage_shader.code = """
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+varying vec3 local_world_pos;
+void vertex() {
+ local_world_pos = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
+}
+float hash31(vec3 p) {
+ p = fract(p * 0.1031);
+ p += dot(p,p.yxz + 33.33);
+ return fract((p.x+p.y)*p.z);
+}
+void fragment() {
+ vec3 base = COLOR.rgb;
+ float broad = sin(local_world_pos.x*0.8 + local_world_pos.z*0.6)*0.025;
+ float leaf_mottle = hash31(floor(local_world_pos*vec3(8.0,5.0,8.0)))*0.10;
+ float light_patch = smoothstep(0.35,0.95,leaf_mottle);
+ ALBEDO = clamp(base*(0.91+broad+leaf_mottle*0.48)+vec3(0.045,0.055,0.025)*light_patch,vec3(0.0),vec3(1.0));
+ ROUGHNESS = 0.88;
+ SPECULAR = 0.16;
+}
+"""
+  var material := ShaderMaterial.new()
+  material.shader = foliage_shader
   materials[species.id] = material
   meshes[species.id] = _create_species_mesh(String(species.id),int(species.kind), species.color)
 
@@ -71,9 +91,13 @@ func _create_species_mesh(species_id: String, kind: int, color: Color) -> Mesh:
  match kind:
   0:
    if species_id == "birch":
-    _add_cylinder(surface,0.075,0.09,2.1,Color(0.78,0.75,0.62))
-    _add_ellipsoid(surface,Vector3(0,2.25,0),Vector3(0.46,0.92,0.43),color)
-    _add_ellipsoid(surface,Vector3(-0.16,2.62,0.04),Vector3(0.35,0.58,0.34),color.lightened(0.08))
+    _add_cylinder(surface,0.075,0.09,2.1,Color(0.82,0.79,0.68))
+    for branch in range(4):
+     var branch_angle := TAU*float(branch)/4.0
+     _add_stem(surface,Vector3(0,1.35,0),Vector3(cos(branch_angle)*0.52,2.02+float(branch%2)*0.20,sin(branch_angle)*0.52),Color(0.72,0.68,0.56))
+    _add_ellipsoid(surface,Vector3(0,2.25,0),Vector3(0.42,0.78,0.40),color)
+    _add_ellipsoid(surface,Vector3(-0.16,2.62,0.04),Vector3(0.34,0.52,0.32),color.lightened(0.12))
+    _add_ellipsoid(surface,Vector3(0.24,2.50,-0.08),Vector3(0.31,0.48,0.30),color.lightened(0.06))
    elif species_id == "willow":
     _add_cylinder(surface,0.12,0.17,1.55,Color(0.32,0.23,0.15))
     _add_ellipsoid(surface,Vector3(0,1.92,0),Vector3(0.94,0.48,0.86),color)
@@ -82,15 +106,24 @@ func _create_species_mesh(species_id: String, kind: int, color: Color) -> Mesh:
      _add_blade(surface,angle,1.15,color.darkened(0.04))
    else:
     _add_cylinder(surface,0.10,0.16,1.35,Color(0.31,0.22,0.14))
-    _add_ellipsoid(surface,Vector3(0,1.70,0),Vector3(0.76,0.82,0.72),color)
-    _add_ellipsoid(surface,Vector3(-0.34,2.08,0.10),Vector3(0.55,0.62,0.56),color.lightened(0.07))
-    _add_ellipsoid(surface,Vector3(0.34,2.02,-0.12),Vector3(0.55,0.60,0.55),color.darkened(0.06))
+    for branch in range(5):
+     var branch_angle := TAU*float(branch)/5.0
+     var branch_start := Vector3(cos(branch_angle)*0.05,1.02,sin(branch_angle)*0.05)
+     var branch_end := Vector3(cos(branch_angle)*0.62,1.82+float(branch%2)*0.18,sin(branch_angle)*0.62)
+     _add_stem(surface,branch_start,branch_end,Color(0.34,0.25,0.16))
+    _add_ellipsoid(surface,Vector3(0,1.72,0),Vector3(0.72,0.78,0.69),color.darkened(0.04))
+    _add_ellipsoid(surface,Vector3(-0.38,2.03,0.12),Vector3(0.48,0.56,0.48),color.lightened(0.10))
+    _add_ellipsoid(surface,Vector3(0.34,2.08,-0.16),Vector3(0.52,0.57,0.50),color.lightened(0.04))
+    _add_ellipsoid(surface,Vector3(0.02,2.36,0.10),Vector3(0.40,0.46,0.42),color.lightened(0.13))
+    _add_ellipsoid(surface,Vector3(-0.10,1.60,-0.40),Vector3(0.43,0.48,0.43),color.darkened(0.09))
   1:
    _add_cylinder(surface,0.09,0.15,1.25,Color(0.30,0.21,0.14))
    var layers := 5 if species_id == "spruce" else 4
    for layer in range(layers):
     var layer_width := (0.72 if species_id == "spruce" else 0.88) - layer * (0.13 if species_id == "spruce" else 0.16)
-    _add_cone(surface,layer_width,1.20-layer*0.11,layer_width,color.darkened(layer*0.05),10,0.88+layer*0.40)
+    var layer_y := 0.88+layer*0.40
+    _add_cone(surface,layer_width,1.28-layer*0.10,layer_width,color.darkened(layer*0.045),12,layer_y)
+    _add_ellipsoid(surface,Vector3(0,layer_y+0.22,0),Vector3(layer_width*0.58,0.24,layer_width*0.58),color.lightened(0.055))
   2:
    for blade in range(9):
     var angle := TAU * float(blade) / 9.0
