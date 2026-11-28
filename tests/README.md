@@ -4,7 +4,7 @@
 
 The GitHub Actions workflow installs Godot 4.3 and performs:
 1. Editor import and GDScript parsing.
-2. Main-scene headless startup.
+2. Main-scene startup with Xvfb and Godot's Compatibility renderer.
 3. Smoke/regression tests for generated terrain, collision faces, biome data and the seeded lake.
 4. Vegetation catalog, per-species mesh, individual inspection, life-stage statistics and simulation-step checks.
 5. Invalid vegetation-save rejection.
@@ -27,4 +27,4 @@ The GitHub Actions workflow installs Godot 4.3 and performs:
 - Verify touch editing, single-finger pan, two-finger orbit/zoom, UI scale and frame pacing on physical hardware.
 - Confirm save/load survives application restart.
 
-Headless CI is not a substitute for desktop GUI or physical-device verification. The repository currently has no production texture pack or imported hand-painted art assets; the terrain and vegetation presentation is generated procedurally.
+Renderer-backed CI is not a substitute for desktop GUI or physical-device verification. The repository currently has no production texture pack or imported hand-painted art assets; the terrain and vegetation presentation is generated procedurally.
