@@ -61,3 +61,24 @@ func get_formatted_time() -> String:
 
 func get_formatted_date() -> String:
 	return "Day %d · %s" % [day, get_season()]
+
+
+func serialize() -> Dictionary:
+	return {"day":day,"hour":hour,"paused":paused,"speed_multiplier":speed_multiplier,"elapsed":_elapsed}
+
+func restore(data: Dictionary) -> bool:
+	var restored_day := int(data.get("day",1))
+	var restored_hour := int(data.get("hour",8))
+	var restored_speed := float(data.get("speed_multiplier",1.0))
+	var restored_elapsed := float(data.get("elapsed",0.0))
+	if restored_day < 1 or restored_hour < 0 or restored_hour >= HOURS_PER_DAY:
+		return false
+	if restored_speed < 0.25 or restored_speed > 16.0 or restored_elapsed < 0.0 or restored_elapsed >= _seconds_per_game_hour:
+		return false
+	day = restored_day
+	hour = restored_hour
+	speed_multiplier = restored_speed
+	_elapsed = restored_elapsed
+	paused = bool(data.get("paused",true))
+	clock_changed.emit(day,hour,get_season())
+	return true
