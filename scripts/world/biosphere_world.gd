@@ -661,7 +661,7 @@ func _update_editor_label() -> void:
 		_editor_label.text="%s · %s · Radius %.1f · Strength %.1f" % ["EDIT" if _edit_mode else "VIEW",_tool,_brush_radius,_brush_strength]
 
 func save_world() -> void:
-	var data := {"format_version":2,"size":world_size,"resolution":grid_resolution,"seed":world_seed,"heights":Array(heights),"biomes":Array(biomes),"water":Array(water),"vegetation":get_node("Vegetation").serialize()}
+	var data := {"format_version":2,"size":world_size,"resolution":grid_resolution,"seed":world_seed,"heights":Array(heights),"biomes":Array(biomes),"water":Array(water),"vegetation":get_node("Vegetation").serialize(),"clock":SimulationClock.serialize()}
 	var temporary_path := SAVE_PATH + ".tmp"
 	var file := FileAccess.open(temporary_path,FileAccess.WRITE)
 	if file == null:
@@ -726,6 +726,9 @@ func load_world() -> void:
 		if float(value) < 0.0 or float(value) > 2.0:
 			_editor_label.text = "Load failed · invalid water values"
 			return
+	if parsed.has("clock") and not SimulationClock.can_restore(parsed.clock):
+		_editor_label.text = "Load failed · invalid simulation clock"
+		return
 	if parsed.has("vegetation") and not get_node("Vegetation").load_data(parsed.vegetation):
 		_editor_label.text = "Load failed · invalid vegetation data"
 		return
@@ -736,6 +739,9 @@ func load_world() -> void:
 	_rebuild_water()
 	_undo_stack.clear()
 	_redo_stack.clear()
+	world_seed = int(parsed.get("seed",world_seed))
+	if parsed.has("clock"):
+		SimulationClock.restore(parsed.clock)
 	_editor_label.text = "World loaded · all systems restored"
 
 func _capture_state() -> Dictionary:
