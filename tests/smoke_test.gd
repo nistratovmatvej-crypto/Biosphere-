@@ -8,8 +8,8 @@ func _initialize() -> void:
 func _check(condition: bool, message: String) -> bool:
 	if not condition:
 		push_error("BIOSPHERE smoke test: " + message)
-	quit(1)
-	return false
+		quit(1)
+		return false
 	return true
 
 
