@@ -40,11 +40,11 @@ The current implemented foundation includes:
 - Seeded terrain heightfield stored as editable height data, rendered as a mesh with collision.
 - Local biome data and brush painting for five biome types.
 - Raise/lower/smooth/flatten sculpt tools.
-- Water paint/erase with a generated mesh surface.
+- Seeded starting lake and water paint/erase with an animated procedural water surface material.
 - Brush radius/strength controls and undo/redo snapshots.
-- Local JSON persistence for terrain, biome and water arrays.
-- Orthographic camera pan/orbit/zoom; touch tap edits, drag pans, pinch zooms, and two-finger movement rotates.
+- Versioned local JSON persistence for terrain, biome, water and validated vegetation state.
+- Orthographic camera pan/orbit/zoom with bounded camera travel; touch tap edits or inspects, single-finger drag pans, pinch zooms, and two-finger gestures rotate without accidental edits.
 - Simulation clock with pause/speed.
 - Headless smoke/regression test covering world generation, editing, water, undo/redo, persistence, and clock.
 
-Phase 3 now includes a dedicated data-driven `VegetationSystem`: shared species definitions, plant individual state, environment suitability, growth and stress, aging/mortality, seed reproduction/spread, biome/water response, soil moisture/fertility feedback, seasonal slowdown, population summaries, inspection and save serialization. Render meshes are procedural and generated per species type. Plant state remains owned by the simulation node; terrain/biome/water arrays are read as environment input. Animal simulation, detailed soil/nutrient cycles, pollination, advanced hydrology, production art, and platform-device verification remain future work.
+Phase 3 now includes a dedicated `VegetationSystem` with 12 species, per-individual state, four life stages, growth and mortality, seed dispersal, habitat suitability, seasonal growth changes, soil moisture/fertility feedback, live population statistics, individual inspection and validated save serialization. Species have distinct procedural meshes (broadleaf, conifer, fern, grass, flower and moss forms). Terrain height edits update plant transforms through bilinear height sampling. The terrain uses a biome-tinted procedural shader; water uses a subtle animated shader. These are original procedural visuals, not Terra Nil assets or a claim of matching its hand-painted production art. Animal simulation, pollination, detailed nutrient cycles, advanced hydrology and real-device verification remain future work.
