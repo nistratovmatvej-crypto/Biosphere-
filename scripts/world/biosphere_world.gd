@@ -187,22 +187,6 @@ func _create_water() -> void:
 	_water_material.metallic = 0.08
 	_rebuild_water()
 
-func _rebuild_water() -> void:
-	for c in _water_root.get_children():
-		c.queue_free()
-	for z in range(grid_resolution):
-		for x in range(grid_resolution):
-			var idx := _index(x,z)
-			if water[idx] <= 0.01:
-				continue
-			var plane := MeshInstance3D.new()
-			var mesh := PlaneMesh.new()
-			mesh.size = Vector2(world_size/grid_resolution,world_size/grid_resolution)
-			plane.mesh = mesh
-			plane.rotation_degrees.x = -90
-			plane.position = _vertex(x,z) + Vector3.UP * (0.12 + water[idx])
-			plane.material_override = _water_material
-			_water_root.add_child(plane)
 
 func _create_vegetation() -> void:
 	var rng := RandomNumberGenerator.new()
