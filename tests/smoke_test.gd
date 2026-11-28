@@ -41,7 +41,7 @@ func _run() -> void:
 		return
 	print("BIOSPHERE tests: initial world OK (%d mesh instances)" % mesh_count)
 
-	var center := world._index(world.grid_resolution/2,world.grid_resolution/2)
+	var center: int = world._index(world.grid_resolution/2,world.grid_resolution/2)
 	var initial_height: float = world.heights[center]
 	world._brush_radius = 1.0
 	world._brush_strength = 0.5
