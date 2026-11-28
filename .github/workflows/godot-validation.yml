@@ -24,7 +24,7 @@ jobs:
           sudo ln -s /tmp/godot/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
           godot --version
       - name: Import project and parse scripts
-        run: xvfb-run -a godot --path . --rendering-method gl_compatibility --editor --quit
+        run: xvfb-run -a godot --audio-driver Dummy --path . --rendering-method gl_compatibility --editor --quit
       - name: Launch main scene headlessly
         run: xvfb-run -a godot --path . --rendering-method gl_compatibility --quit-after 3
       - name: Run world and simulation smoke test
