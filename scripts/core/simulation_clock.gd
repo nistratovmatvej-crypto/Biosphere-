@@ -66,15 +66,20 @@ func get_formatted_date() -> String:
 func serialize() -> Dictionary:
 	return {"day":day,"hour":hour,"paused":paused,"speed_multiplier":speed_multiplier,"elapsed":_elapsed}
 
-func restore(data: Dictionary) -> bool:
+func can_restore(data: Dictionary) -> bool:
 	var restored_day := int(data.get("day",1))
 	var restored_hour := int(data.get("hour",8))
 	var restored_speed := float(data.get("speed_multiplier",1.0))
 	var restored_elapsed := float(data.get("elapsed",0.0))
-	if restored_day < 1 or restored_hour < 0 or restored_hour >= HOURS_PER_DAY:
+	return restored_day >= 1 and restored_hour >= 0 and restored_hour < HOURS_PER_DAY and restored_speed >= 0.25 and restored_speed <= 16.0 and restored_elapsed >= 0.0 and restored_elapsed < _seconds_per_game_hour
+
+func restore(data: Dictionary) -> bool:
+	if not can_restore(data):
 		return false
-	if restored_speed < 0.25 or restored_speed > 16.0 or restored_elapsed < 0.0 or restored_elapsed >= _seconds_per_game_hour:
-		return false
+	var restored_day := int(data.get("day",1))
+	var restored_hour := int(data.get("hour",8))
+	var restored_speed := float(data.get("speed_multiplier",1.0))
+	var restored_elapsed := float(data.get("elapsed",0.0))
 	day = restored_day
 	hour = restored_hour
 	speed_multiplier = restored_speed
