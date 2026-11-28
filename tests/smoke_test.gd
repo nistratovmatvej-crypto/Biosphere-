@@ -48,7 +48,20 @@ func _run() -> void:
 	var mesh_count := _count_valid_meshes(world)
 	if not _check(mesh_count >= 140, "Procedural world has expected mesh content"):
 		return
-	print("BIOSPHERE tests: initial world OK (%d mesh instances)" % mesh_count)
+	var stone_count := 0
+	var deadwood_count := 0
+	for child in world.get_children():
+		if child.name == "Stone":
+			stone_count += 1
+		elif child.name == "Deadwood":
+			deadwood_count += 1
+	if not _check(stone_count == world.rock_count, "Rock scatter uses the configured stone count"):
+		return
+	if not _check(deadwood_count == 14, "Natural deadwood scatter is generated and terrain-linked"):
+		return
+	if not _check(world._water_material is ShaderMaterial, "Water uses the authored depth-aware material"):
+		return
+	print("BIOSPHERE tests: initial world and diorama props OK (%d mesh instances)" % mesh_count)
 	var vegetation := world.get_node("Vegetation")
 	if not _check(vegetation.plants.size() >= 100, "Vegetation population seeded"):
 		return
