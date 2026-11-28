@@ -50,3 +50,7 @@ The repository includes original project-authored SVG texture atlases in `assets
 
 The current pass covers the object families that exist in the project. It is not yet the final hand-painted asset package of a commercial game. Future quality work can add authored seasonal albedo/normal/roughness variants, denser branch and leaf-card geometry, physically shaped shore/foam meshes, terrain edge cliffs, day/night transitions, weather and wind animation, wildlife and final mobile/desktop UI polish. These are future fidelity improvements, not unstyled or missing current object families.
 
+
+## Validation scope
+
+The automated smoke suite checks that the original SVG texture resources exist, terrain and water use shader materials, and the deterministic rock/deadwood scatters are present alongside the 12 botanical species. Renderer-backed CI is the release gate for this art pass; target-device visual review remains separate.

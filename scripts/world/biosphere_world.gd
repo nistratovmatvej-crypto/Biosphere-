@@ -23,6 +23,7 @@ var _terrain_mesh_instance: MeshInstance3D
 var _terrain_body: StaticBody3D
 var _water_root: Node3D
 var _water_material: Material
+var _texture_cache: Dictionary = {}
 var _edit_mode := true
 var _tool := "Raise"
 var _active_biome := 0
@@ -107,6 +108,40 @@ func _generated_height(x: float, z: float) -> float:
 	var detail := sin((x + z) * 0.24) * 0.3 + cos((x - z) * 0.19) * 0.22
 	var ridge := maxf(0.0, sin(x * 0.075 + z * 0.045)) * 1.0
 	return 1.55 + broad + detail + ridge + _terrain_noise.get_noise_2d(x,z) * 1.35
+
+func _exit_tree() -> void:
+	if is_instance_valid(_terrain_mesh_instance) and _terrain_mesh_instance.material_override is ShaderMaterial:
+		(_terrain_mesh_instance.material_override as ShaderMaterial).set_shader_parameter("ground_atlas",null)
+	if _water_material is ShaderMaterial:
+		(_water_material as ShaderMaterial).set_shader_parameter("water_atlas",null)
+	var vegetation := get_node_or_null("Vegetation")
+	if vegetation:
+		for foliage_material in vegetation.materials.values():
+			if foliage_material is ShaderMaterial:
+				foliage_material.set_shader_parameter("foliage_atlas",null)
+	for stone in get_tree().get_nodes_in_group("biosphere_stone"):
+		if is_instance_valid(stone) and stone.material_override is ShaderMaterial:
+			(stone.material_override as ShaderMaterial).set_shader_parameter("stone_atlas",null)
+	for deadwood in get_tree().get_nodes_in_group("biosphere_deadwood"):
+		if is_instance_valid(deadwood) and deadwood.material_override is StandardMaterial3D:
+			(deadwood.material_override as StandardMaterial3D).albedo_texture = null
+	_texture_cache.clear()
+
+func _load_svg_texture(path: String) -> Texture2D:
+	if _texture_cache.has(path):
+		return _texture_cache[path] as Texture2D
+	if not FileAccess.file_exists(path):
+		push_error("BIOSPHERE texture file is missing: " + path)
+		return null
+	var svg_source := FileAccess.get_file_as_string(path)
+	var image := Image.new()
+	var error_code := image.load_svg_from_string(svg_source,1.0)
+	if error_code != OK:
+		push_error("BIOSPHERE could not rasterize SVG texture: " + path)
+		return null
+	var texture := ImageTexture.create_from_image(image)
+	_texture_cache[path] = texture
+	return texture
 
 func _create_environment() -> void:
 	var we := WorldEnvironment.new()
@@ -206,7 +241,7 @@ void fragment() {
 """
 	var terrain_material := ShaderMaterial.new()
 	terrain_material.shader = terrain_shader
-	terrain_material.set_shader_parameter("ground_atlas",load("res://assets/terrain/ground_atlas.svg"))
+	terrain_material.set_shader_parameter("ground_atlas",_load_svg_texture("res://assets/terrain/ground_atlas.svg"))
 	_terrain_mesh_instance.material_override = terrain_material
 	add_child(_terrain_mesh_instance)
 	_terrain_body = StaticBody3D.new()
@@ -329,7 +364,7 @@ void fragment() {
 """
 	var water_shader_material := ShaderMaterial.new()
 	water_shader_material.shader = water_shader
-	water_shader_material.set_shader_parameter("water_atlas",load("res://assets/environment/water_atlas.svg"))
+	water_shader_material.set_shader_parameter("water_atlas",_load_svg_texture("res://assets/environment/water_atlas.svg"))
 	_water_material = water_shader_material
 	_rebuild_water()
 
@@ -385,12 +420,13 @@ void fragment() {
 		var z := rng.randf_range(-world_size*0.47,world_size*0.47)
 		var rock := MeshInstance3D.new()
 		rock.name = "Stone"
+		rock.add_to_group("biosphere_stone")
 		rock.mesh = rock_mesh
 		var tint := Color(0.47,0.50,0.45).lerp(Color(0.72,0.67,0.55),rng.randf()*0.62)
 		var mat := ShaderMaterial.new()
 		mat.shader = rock_shader
 		mat.set_shader_parameter("rock_tint",tint)
-		mat.set_shader_parameter("stone_atlas",load("res://assets/environment/stone_atlas.svg"))
+		mat.set_shader_parameter("stone_atlas",_load_svg_texture("res://assets/environment/stone_atlas.svg"))
 		rock.material_override = mat
 		rock.position = Vector3(x,_height_at_world(x,z)+0.04,z)
 		rock.rotation = Vector3(rng.randf_range(-0.24,0.24),rng.randf_range(0.0,TAU),rng.randf_range(-0.24,0.24))
@@ -415,13 +451,14 @@ func _create_deadwood() -> void:
 	log_mesh.radial_segments = 9
 	var bark := StandardMaterial3D.new()
 	bark.albedo_color = Color(0.96,0.94,0.88)
-	bark.albedo_texture = load("res://assets/environment/bark_atlas.svg")
+	bark.albedo_texture = _load_svg_texture("res://assets/environment/bark_atlas.svg")
 	bark.roughness = 0.98
 	for index in range(14):
 		var x := rng.randf_range(-world_size*0.43,world_size*0.43)
 		var z := rng.randf_range(-world_size*0.43,world_size*0.43)
 		var log := MeshInstance3D.new()
 		log.name = "Deadwood"
+		log.add_to_group("biosphere_deadwood")
 		log.mesh = log_mesh
 		log.material_override = bark
 		log.position = Vector3(x,_height_at_world(x,z)+0.13,z)
