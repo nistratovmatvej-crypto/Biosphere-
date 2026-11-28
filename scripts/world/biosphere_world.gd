@@ -159,7 +159,7 @@ func _create_terrain_nodes() -> void:
 	terrain_shader.code = """
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
-uniform sampler2D ground_atlas;
+uniform sampler2D ground_atlas : repeat_enable;
 varying vec3 world_position;
 void vertex() { world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 float hash21(vec2 p) {
@@ -296,7 +296,7 @@ func _create_water() -> void:
 	water_shader.code = """
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
-uniform sampler2D water_atlas;
+uniform sampler2D water_atlas : repeat_enable;
 varying vec3 water_position;
 void vertex() {
 	water_position = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
@@ -354,7 +354,7 @@ func _create_rocks() -> void:
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 uniform vec4 rock_tint : source_color = vec4(0.58,0.57,0.48,1.0);
-uniform sampler2D stone_atlas;
+uniform sampler2D stone_atlas : repeat_enable;
 varying vec3 rock_local;
 float hash31(vec3 p) {
  p = fract(p*0.1031);
