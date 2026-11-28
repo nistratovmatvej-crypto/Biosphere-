@@ -7,19 +7,21 @@
 **Phase 1 — technical foundation: complete (headless CI verified)**  
 **Phase 2 — World Builder: implemented and headless CI verified**
 
-The repository currently contains the first Godot project foundation:
-- Godot 4 project configuration.
-- Procedurally generated sculpted terrain.
-- A small lake, stylized trees and rocks.
-- Seeded terrain noise and broad terrain color regions.
-- Biome palette panel (meadow, forest, wetland, rock, dry) and editor mode shell.
-- Mobile renderer configuration to keep Android/tablet builds feasible.
-- Orthographic isometric-style camera with pan, rotate and zoom.
-- Central simulation clock with pause and speed controls.
-- Minimal in-world HUD.
+Verified project foundations:
+- Godot 4.3 project and main scene.
+- Seeded terrain heightfield mesh with collision.
+- Local painting for meadow, forest, wetland, rock and dry biomes.
+- Raise, lower, smooth and flatten terrain tools.
+- Water painting/removal with generated water mesh.
+- Adjustable brush radius and strength.
+- Undo/redo for terrain, biome and water edits.
+- Local JSON world save/load with array-size validation.
+- Orthographic camera pan/orbit and functional zoom.
+- Mouse editing and touch tap-to-edit, drag-to-pan, pinch zoom and two-finger camera rotation.
+- Central simulation clock with pause/speed controls.
+- Headless tests for world generation, terrain editing, biomes, water, undo/redo, persistence and clock.
 
-This is a functional foundation prototype, not a finished game. The current placeholder geometry will be replaced by original, production-quality assets as the art pipeline is established.
-
+Phase 2 is a verified functional editor foundation. Plant/animal simulation, deeper ecology, advanced hydrology, production art and real-device testing remain future work.
 ## Requirements
 
 - Godot 4.3 or newer
