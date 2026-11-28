@@ -86,10 +86,15 @@ func _run() -> void:
 	if not _check(vegetation.load_data(legacy_vegetation), "Previous vegetation save format migrates successfully"):
 		return
 	var first_plant: Dictionary = vegetation.plants[0]
-	vegetation.sync_terrain_heights()
 	var first_visual: MeshInstance3D = vegetation.visuals[first_plant.id]
+	var plant_cell: int = vegetation._cell(first_plant.x,first_plant.z)
+	var original_plant_height: float = world.heights[plant_cell]
+	world.heights[plant_cell] = original_plant_height + 0.8
+	world._rebuild_terrain()
 	if not _check(is_equal_approx(first_visual.position.y,world._height_at_world(first_plant.x,first_plant.z)), "Plant visuals follow edited terrain height"):
 		return
+	world.heights[plant_cell] = original_plant_height
+	world._rebuild_terrain()
 	print("BIOSPHERE tests: species catalog, plant inspection, soil data, growth tick OK")
 	var initial_camera_size: float = world._camera.size
 	world._camera_distance = 25.0
@@ -135,6 +140,11 @@ func _run() -> void:
 	print("BIOSPHERE tests: terrain brush, biome paint, water, undo/redo OK")
 
 	print("BIOSPHERE tests: persistence")
+	var save_clock := root.get_node("SimulationClock")
+	save_clock.day = 14
+	save_clock.hour = 17
+	save_clock.set_speed(2.0)
+	save_clock.set_paused(true)
 	world.save_world()
 	if not _check(FileAccess.file_exists(world.SAVE_PATH), "Save file exists after save"):
 		return
@@ -145,6 +155,8 @@ func _run() -> void:
 	if not _check(is_equal_approx(world.heights[center],saved_height), "Load restores saved terrain data"):
 		return
 	if not _check(vegetation.plants.size() == saved_plant_count, "Load restores vegetation population"):
+		return
+	if not _check(save_clock.day == 14 and save_clock.hour == 17 and is_equal_approx(save_clock.speed_multiplier,2.0), "Load restores simulation clock state"):
 		return
 	if not _check(world._water_root.get_child_count() > 0, "Load restores water surface"):
 		return
