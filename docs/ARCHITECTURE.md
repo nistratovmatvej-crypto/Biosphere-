@@ -36,10 +36,15 @@
 
 ## Current implementation
 
-The initial prototype currently contains:
-- A procedural terrain mesh with a seeded visual layout.
-- A lake basin and stylized placeholder vegetation/rocks.
-- An orthographic camera rig with pan, orbit and zoom.
-- A global simulation clock.
+The current implemented foundation includes:
+- Seeded terrain heightfield stored as editable height data, rendered as a mesh with collision.
+- Local biome data and brush painting for five biome types.
+- Raise/lower/smooth/flatten sculpt tools.
+- Water paint/erase with a generated mesh surface.
+- Brush radius/strength controls and undo/redo snapshots.
+- Local JSON persistence for terrain, biome and water arrays.
+- Orthographic camera pan/orbit/zoom; touch tap edits, drag pans, pinch zooms, and two-finger movement rotates.
+- Simulation clock with pause/speed.
+- Headless smoke/regression test covering world generation, editing, water, undo/redo, persistence, and clock.
 
-The prototype geometry is temporary. The production art pipeline will use original, rights-cleared assets and richer material/lighting work.
+Organism simulation, full vegetation life cycles, production art, advanced hydrology, and platform-device verification remain future work.
