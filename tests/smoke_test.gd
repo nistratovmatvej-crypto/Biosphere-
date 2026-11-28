@@ -80,7 +80,7 @@ func _run() -> void:
 		return
 	var saved_vegetation: Dictionary = vegetation.serialize()
 	var corrupted_vegetation: Dictionary = saved_vegetation.duplicate(true)
-	corrupted_vegetation.moisture = [0.1]
+	corrupted_vegetation.moisture = "not-an-array"
 	if not _check(not vegetation.load_data(corrupted_vegetation), "Invalid vegetation save is rejected without replacing live state"):
 		return
 	var legacy_vegetation: Dictionary = saved_vegetation.duplicate(true)
@@ -193,6 +193,19 @@ func _run() -> void:
 	if not _check(save_clock.day == 14 and save_clock.hour == 17 and is_equal_approx(save_clock.speed_multiplier,2.0), "Load restores simulation clock state"):
 		return
 	if not _check(world._water_root.get_child_count() > 0, "Load restores water surface"):
+		return
+	var legacy_file := FileAccess.open(world.SAVE_PATH,FileAccess.READ)
+	var legacy_world: Dictionary = JSON.parse_string(legacy_file.get_as_text())
+	legacy_file.close()
+	legacy_world.erase("format_version")
+	legacy_world.erase("vegetation")
+	legacy_world.erase("clock")
+	var legacy_writer := FileAccess.open(world.SAVE_PATH,FileAccess.WRITE)
+	legacy_writer.store_string(JSON.stringify(legacy_world))
+	legacy_writer.close()
+	world.heights[center] += 2.0
+	world.load_world()
+	if not _check(is_equal_approx(world.heights[center],saved_height), "Legacy phase-two world save remains loadable"):
 		return
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(world.SAVE_PATH))
 
