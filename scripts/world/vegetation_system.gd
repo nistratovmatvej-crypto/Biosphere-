@@ -61,6 +61,7 @@ func _build_species_meshes() -> void:
   foliage_shader.code = """
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+uniform sampler2D foliage_atlas;
 varying vec3 local_world_pos;
 varying vec3 local_normal;
 float hash31(vec3 p) {
@@ -80,13 +81,15 @@ void fragment() {
  float leaf_mottle = (patch-0.5)*0.18 + (fine-0.5)*0.045;
  float canopy_light = smoothstep(-0.25,0.85,local_normal.y)*0.075;
  float pigment = sin(local_world_pos.y*2.4 + local_world_pos.x*0.8)*0.018;
- ALBEDO = clamp(base*(0.94+broad+leaf_mottle+pigment)+vec3(0.035,0.052,0.022)*canopy_light,vec3(0.0),vec3(1.0));
+ vec3 leaf_detail = texture(foliage_atlas,UV*2.0).rgb;
+ ALBEDO = clamp(base*mix(vec3(1.0),leaf_detail,0.18)*(0.94+broad+leaf_mottle+pigment)+vec3(0.035,0.052,0.022)*canopy_light,vec3(0.0),vec3(1.0));
  ROUGHNESS = 0.91;
  SPECULAR = 0.12;
 }
 """
   var material := ShaderMaterial.new()
   material.shader = foliage_shader
+  material.set_shader_parameter("foliage_atlas",load("res://assets/plants/foliage_atlas.svg"))
   materials[species.id] = material
   meshes[species.id] = _create_species_mesh(String(species.id),int(species.kind),species.color)
 
@@ -276,8 +279,11 @@ func _add_stem(st: SurfaceTool, start: Vector3, finish: Vector3, color: Color) -
 
 func _triangle(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, color: Color) -> void:
  st.set_color(color)
+ st.set_uv(Vector2(a.x*0.82+0.5,a.y*0.82+0.5))
  st.add_vertex(a)
+ st.set_uv(Vector2(b.x*0.82+0.5,b.y*0.82+0.5))
  st.add_vertex(b)
+ st.set_uv(Vector2(c.x*0.82+0.5,c.y*0.82+0.5))
  st.add_vertex(c)
 
 func _cell(x: float, z: float) -> int:
