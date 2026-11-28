@@ -317,6 +317,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_touches[event.index] = event.position
 			_touch_starts[event.index] = event.position
 			_touch_dragged[event.index] = false
+			if _touches.size() >= 2:
+				var touch_points: Array = _touches.values()
+				_pinch_distance = touch_points[0].distance_to(touch_points[1])
+				_touch_midpoint = (touch_points[0] + touch_points[1]) * 0.5
 		else:
 			var start: Vector2 = _touch_starts.get(event.index, event.position)
 			var dragged: bool = _touch_dragged.get(event.index, false)
