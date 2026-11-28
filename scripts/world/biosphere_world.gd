@@ -53,7 +53,7 @@ func _ready() -> void:
 	_create_terrain_nodes()
 	_rebuild_terrain()
 	_create_water()
-	_create_vegetation()
+	_create_vegetation_system()
 	_create_rocks()
 	_create_camera()
 	_create_hud()
@@ -203,6 +203,13 @@ func _create_water() -> void:
 	_water_material.metallic = 0.08
 	_rebuild_water()
 
+
+func _create_vegetation_system() -> void:
+	var system := Node3D.new()
+	system.name = "Vegetation"
+	system.set_script(load("res://scripts/world/vegetation_system.gd"))
+	add_child(system)
+	system.initialize(self, world_seed)
 
 func _create_vegetation() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -566,7 +573,7 @@ func _update_editor_label() -> void:
 		_editor_label.text="%s · %s · Radius %.1f · Strength %.1f" % ["EDIT" if _edit_mode else "VIEW",_tool,_brush_radius,_brush_strength]
 
 func save_world() -> void:
-	var data={"size":world_size,"resolution":grid_resolution,"seed":world_seed,"heights":Array(heights),"biomes":Array(biomes),"water":Array(water)}
+	var data={"size":world_size,"resolution":grid_resolution,"seed":world_seed,"heights":Array(heights),"biomes":Array(biomes),"water":Array(water),"vegetation":get_node("Vegetation").serialize()}
 	var f:=FileAccess.open(SAVE_PATH,FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(data))
@@ -586,6 +593,8 @@ func load_world() -> void:
 	water=PackedFloat32Array(parsed.water)
 	_rebuild_terrain()
 	_rebuild_water()
+	if parsed.has("vegetation"):
+		get_node("Vegetation").load_data(parsed.vegetation)
 	_editor_label.text="World loaded"
 
 func _capture_state() -> Dictionary:
