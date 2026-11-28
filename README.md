@@ -23,6 +23,7 @@ Verified project foundations:
 - Renderer-backed automated regression tests for terrain collision, world generation, terrain editing, biomes, water, undo/redo, world and vegetation persistence, species meshes, life-cycle ticks and clock.
 
 Phase 3 adds a data-driven plant catalog (12 species), individual plant state, seedling/young/mature/declining stages, growth, stress and health, environmental suitability, seed reproduction and local spread, biome/water influence, soil moisture/fertility feedback, seasonal growth slowdown, population cap, individual inspection and vegetation persistence in world saves. Procedural species meshes distinguish broadleaf trees, conifers, ferns, grasses, flowering plants and moss. The HUD reports live plant and species counts; switching to View mode and tapping terrain inspects a nearby plant. This is a functional simulation prototype, not a complete high-fidelity ecological model. Animal simulation, pollination, detailed nutrient cycling, advanced weather, production-grade hand-painted assets and real-device testing remain future work. The art direction targets an original, soft naturalistic isometric diorama; it is not a visual match to Terra Nil and does not reuse its protected assets.
+
 ## Requirements
 
 - Godot 4.3 or newer
@@ -57,6 +58,7 @@ Phase 3 adds a data-driven plant catalog (12 species), individual plant state, s
 | Two-finger move | Orbit camera |
 
 Editor tools: Raise, Lower, Smooth, Flatten, Biome, Water, Erase Water. Undo/redo, Save and Load are available in the editor panel. Press Tab to switch between Edit and View; in View mode, tap/click near a plant to inspect its species, life stage, health and age.
+
 ## Project structure
 
 ```
@@ -69,7 +71,8 @@ BIOSPHERE/
 │   ├── core/
 │   │   └── simulation_clock.gd
 │   └── world/
-│       ├── biosphere_world.gd\n│       └── vegetation_system.gd
+│       ├── biosphere_world.gd
+│       └── vegetation_system.gd
 ├── assets/
 │   ├── animals/
 │   ├── environment/
