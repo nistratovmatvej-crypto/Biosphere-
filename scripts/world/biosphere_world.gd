@@ -1,5 +1,5 @@
 extends Node3D
-## First BIOSPHERE world prototype: procedural terrain, water, vegetation and orbit camera.
+## BIOSPHERE Phase 2: editable terrain, localized biomes, water tools, and touch-first camera.
 
 @export_range(32.0, 128.0, 8.0) var world_size: float = 56.0
 @export_range(32, 128, 8) var grid_resolution: int = 72
@@ -7,27 +7,62 @@ extends Node3D
 @export_range(0, 200, 1) var rock_count: int = 44
 @export var world_seed: int = 4122026
 
-var _terrain_noise: FastNoiseLite
-var _lake_center := Vector2.ZERO
-var _biome_noise: FastNoiseLite
-var _edit_mode := false
-var _edit_label: Label
-var _brush_radius := 3.0
-var _active_biome := 0
+const BIOME_NAMES := ["Meadow", "Forest", "Wetland", "Rock", "Dry"]
+const BIOME_COLORS := [Color(0.43,0.56,0.36), Color(0.30,0.46,0.31), Color(0.42,0.53,0.42), Color(0.54,0.54,0.50), Color(0.57,0.49,0.35)]
+const SAVE_PATH := "user://biosphere_world.json"
 
-var _camera_pivot := Vector3(0.0, 0.0, 0.0)
+var heights: PackedFloat32Array
+var biomes: PackedInt32Array
+var water: PackedFloat32Array
+var _terrain_noise: FastNoiseLite
+var _biome_noise: FastNoiseLite
+var _terrain_mesh_instance: MeshInstance3D
+var _terrain_body: StaticBody3D
+var _water_root: Node3D
+var _water_material: StandardMaterial3D
+var _edit_mode := true
+var _tool := "Raise"
+var _active_biome := 0
+var _brush_radius := 3.0
+var _brush_strength := 0.65
+var _camera_pivot := Vector3.ZERO
 var _camera_yaw := deg_to_rad(38.0)
 var _camera_pitch := deg_to_rad(48.0)
 var _camera_distance := 39.0
-var _dragging := false
-var _last_mouse := Vector2.ZERO
 var _camera: Camera3D
+var _dragging_mouse := false
+var _last_mouse := Vector2.ZERO
+var _touches: Dictionary = {}
+var _pinch_distance := 0.0
 var _clock_label: Label
 var _status_label: Label
-
+var _editor_label: Label
+var _brush_slider: HSlider
+var _strength_slider: HSlider
 
 func _ready() -> void:
-	_lake_center = Vector2(-world_size * 0.14, world_size * 0.09)
+	_init_data()
+	_create_environment()
+	_create_lighting()
+	_create_terrain_nodes()
+	_rebuild_terrain()
+	_create_water()
+	_create_vegetation()
+	_create_rocks()
+	_create_camera()
+	_create_hud()
+	_create_editor()
+	SimulationClock.clock_changed.connect(_on_clock_changed)
+	_on_clock_changed(SimulationClock.day, SimulationClock.hour, SimulationClock.get_season())
+
+func _init_data() -> void:
+	var count := (grid_resolution + 1) * (grid_resolution + 1)
+	heights = PackedFloat32Array()
+	heights.resize(count)
+	biomes = PackedInt32Array()
+	biomes.resize(count)
+	water = PackedFloat32Array()
+	water.resize(count)
 	_terrain_noise = FastNoiseLite.new()
 	_terrain_noise.seed = world_seed
 	_terrain_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
@@ -37,194 +72,137 @@ func _ready() -> void:
 	_biome_noise = FastNoiseLite.new()
 	_biome_noise.seed = world_seed + 1729
 	_biome_noise.frequency = 0.055
-	_create_environment()
-	_create_lighting()
-	_create_terrain()
-	_create_water()
-	_create_vegetation()
-	_create_rocks()
-	_create_camera()
-	_create_hud()
-	_create_phase2_tools()
-	SimulationClock.clock_changed.connect(_on_clock_changed)
-	_on_clock_changed(SimulationClock.day, SimulationClock.hour, SimulationClock.get_season())
+	var half := world_size * 0.5
+	for z in range(grid_resolution + 1):
+		for x in range(grid_resolution + 1):
+			var wx := -half + float(x) * world_size / grid_resolution
+			var wz := -half + float(z) * world_size / grid_resolution
+			var idx := _index(x,z)
+			heights[idx] = _generated_height(wx,wz)
+			var zone := _biome_noise.get_noise_2d(wx,wz)
+			biomes[idx] = 3 if heights[idx] > 3.8 else (4 if zone < -0.36 else (2 if zone < -0.08 else (1 if zone < 0.32 else 0)))
 
+func _index(x: int, z: int) -> int:
+	return z * (grid_resolution + 1) + x
 
-func _process(delta: float) -> void:
-	_update_camera(delta)
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed and _edit_mode:
-			_edit_ground(event.position)
-		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed and _edit_mode:
-			_paint_biome(event.position)
-		elif event.button_index == MOUSE_BUTTON_MIDDLE:
-			_dragging = event.pressed
-			_last_mouse = event.position
-		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_camera_distance = maxf(15.0, _camera_distance - 2.5)
-		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_camera_distance = minf(75.0, _camera_distance + 2.5)
-
-	if event is InputEventMouseMotion and _dragging:
-		var motion: Vector2 = event.position - _last_mouse
-		_camera_yaw -= motion.x * 0.006
-		_camera_pitch = clampf(_camera_pitch - motion.y * 0.004, deg_to_rad(24.0), deg_to_rad(72.0))
-		_last_mouse = event.position
-
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_TAB:
-			_edit_mode = not _edit_mode
-			if _edit_label: _edit_label.text = "WORLD EDIT · " + ("ON" if _edit_mode else "OFF")
-		elif event.keycode == KEY_B:
-			_active_biome = (_active_biome + 1) % 5
-			_update_edit_label()
-		elif event.keycode == KEY_BRACKETLEFT:
-			_brush_radius = maxf(1.0, _brush_radius - 0.5)
-			_update_edit_label()
-		elif event.keycode == KEY_BRACKETRIGHT:
-			_brush_radius = minf(10.0, _brush_radius + 0.5)
-			_update_edit_label()
-		elif event.keycode == KEY_SPACE:
-			SimulationClock.toggle_pause()
-		elif event.keycode == KEY_1:
-			SimulationClock.set_speed(1.0)
-		elif event.keycode == KEY_2:
-			SimulationClock.set_speed(2.0)
-		elif event.keycode == KEY_3:
-			SimulationClock.set_speed(4.0)
-
+func _generated_height(x: float, z: float) -> float:
+	var broad := sin(x * 0.105 + 0.7) * 1.1 + cos(z * 0.12 - 0.4) * 0.9
+	var detail := sin((x + z) * 0.24) * 0.3 + cos((x - z) * 0.19) * 0.22
+	var ridge := maxf(0.0, sin(x * 0.075 + z * 0.045)) * 1.0
+	return 1.55 + broad + detail + ridge + _terrain_noise.get_noise_2d(x,z) * 1.35
 
 func _create_environment() -> void:
-	var world_environment := WorldEnvironment.new()
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_SKY
+	var we := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
-	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.30, 0.48, 0.58)
-	sky_material.sky_horizon_color = Color(0.78, 0.82, 0.76)
-	sky_material.ground_bottom_color = Color(0.20, 0.27, 0.24)
-	sky_material.ground_horizon_color = Color(0.67, 0.72, 0.64)
-	sky.sky_material = sky_material
-	environment.sky = sky
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.72
-	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.tonemap_exposure = 1.05
-	environment.fog_enabled = true
-	environment.fog_light_color = Color(0.70, 0.78, 0.75)
-	environment.fog_density = 0.006
-	world_environment.environment = environment
-	add_child(world_environment)
-
+	var sm := ProceduralSkyMaterial.new()
+	sm.sky_top_color = Color(0.30,0.48,0.58)
+	sm.sky_horizon_color = Color(0.78,0.82,0.76)
+	sm.ground_bottom_color = Color(0.20,0.27,0.24)
+	sm.ground_horizon_color = Color(0.67,0.72,0.64)
+	sky.sky_material = sm
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.72
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.05
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.70,0.78,0.75)
+	env.fog_density = 0.006
+	we.environment = env
+	add_child(we)
 
 func _create_lighting() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
-	sun.light_color = Color(1.0, 0.91, 0.76)
+	sun.rotation_degrees = Vector3(-48,-32,0)
+	sun.light_color = Color(1.0,0.91,0.76)
 	sun.light_energy = 1.25
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_max_distance = 90.0
 	add_child(sun)
 
+func _create_terrain_nodes() -> void:
+	_terrain_mesh_instance = MeshInstance3D.new()
+	_terrain_mesh_instance.name = "SculptedTerrain"
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 1.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_terrain_mesh_instance.material_override = mat
+	add_child(_terrain_mesh_instance)
+	_terrain_body = StaticBody3D.new()
+	_terrain_body.name = "TerrainCollision"
+	add_child(_terrain_body)
+	_water_root = Node3D.new()
+	_water_root.name = "WaterBodies"
+	add_child(_water_root)
 
-func _height_at(x: float, z: float) -> float:
-	var broad := sin(x * 0.105 + 0.7) * 1.1 + cos(z * 0.12 - 0.4) * 0.9
-	var detail := sin((x + z) * 0.24) * 0.3 + cos((x - z) * 0.19) * 0.22
-	var ridge := maxf(0.0, sin(x * 0.075 + z * 0.045)) * 1.0
-	var noise_height := _terrain_noise.get_noise_2d(x, z) * 1.35
-	var lake_delta := Vector2(x - _lake_center.x, z - _lake_center.y)
-	var basin_radius := maxf(70.0, world_size * world_size * 0.035)
-	var shore_basin := -2.4 * exp(-lake_delta.length_squared() / basin_radius)
-	return 1.55 + broad + detail + ridge + noise_height + shore_basin
-
-
-func _create_terrain() -> void:
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+func _rebuild_terrain() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var half := world_size * 0.5
-	var step := world_size / float(grid_resolution)
-	var vertices: Array[Vector3] = []
-
-	for z_index in range(grid_resolution + 1):
-		for x_index in range(grid_resolution + 1):
-			var x := -half + x_index * step
-			var z := -half + z_index * step
-			vertices.append(Vector3(x, _height_at(x, z), z))
-
-	for z_index in range(grid_resolution):
-		for x_index in range(grid_resolution):
-			var a := z_index * (grid_resolution + 1) + x_index
-			var b := a + 1
-			var c := a + grid_resolution + 1
-			var d := c + 1
-			_add_terrain_vertex(surface, vertices[a])
-			_add_terrain_vertex(surface, vertices[c])
-			_add_terrain_vertex(surface, vertices[b])
-			_add_terrain_vertex(surface, vertices[b])
-			_add_terrain_vertex(surface, vertices[c])
-			_add_terrain_vertex(surface, vertices[d])
-
-	surface.generate_normals()
-	var terrain_mesh := surface.commit()
-	var terrain := MeshInstance3D.new()
-	terrain.name = "SculptedTerrain"
-	terrain.mesh = terrain_mesh
-	var terrain_material := StandardMaterial3D.new()
-	terrain_material.vertex_color_use_as_albedo = true
-	terrain_material.roughness = 1.0
-	terrain_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	terrain.material_override = terrain_material
-	add_child(terrain)
-
-	var body := StaticBody3D.new()
-	body.name = "TerrainCollision"
-	var collision := CollisionShape3D.new()
+	for z in range(grid_resolution):
+		for x in range(grid_resolution):
+			var a := _vertex(x,z)
+			var b := _vertex(x+1,z)
+			var c := _vertex(x,z+1)
+			var d := _vertex(x+1,z+1)
+			_add_vertex(st,a,x,z)
+			_add_vertex(st,c,x,z+1)
+			_add_vertex(st,b,x+1,z)
+			_add_vertex(st,b,x+1,z)
+			_add_vertex(st,c,x,z+1)
+			_add_vertex(st,d,x+1,z+1)
+	st.generate_normals()
+	var mesh := st.commit()
+	_terrain_mesh_instance.mesh = mesh
+	for child in _terrain_body.get_children():
+		child.queue_free()
 	var shape := ConcavePolygonShape3D.new()
-	shape.set_faces(terrain_mesh.get_faces())
-	collision.shape = shape
-	body.add_child(collision)
-	add_child(body)
+	shape.set_faces(mesh.get_faces())
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	_terrain_body.add_child(cs)
 
+func _vertex(x: int, z: int) -> Vector3:
+	var half := world_size * 0.5
+	var wx := -half + float(x) * world_size / grid_resolution
+	var wz := -half + float(z) * world_size / grid_resolution
+	return Vector3(wx, heights[_index(x,z)], wz)
 
-func _add_terrain_vertex(surface: SurfaceTool, vertex: Vector3) -> void:
-	var color := _biome_color(vertex)
-	var variation := 0.025 * sin(vertex.x * 0.8 + vertex.z * 0.55)
-	color = color.lightened(variation)
-	surface.set_color(color)
-	surface.add_vertex(vertex)
-
-
-func _biome_color(vertex: Vector3) -> Color:
-	var zone := _biome_noise.get_noise_2d(vertex.x, vertex.z)
-	if vertex.y > 3.8: return Color(0.53, 0.53, 0.49)
-	if vertex.y < 0.85: return Color(0.49, 0.46, 0.34)
-	if zone < -0.36: return Color(0.47, 0.43, 0.30)
-	if zone < -0.08: return Color(0.40, 0.49, 0.32)
-	if zone < 0.32: return Color(0.31, 0.43, 0.29)
-	return Color(0.35, 0.46, 0.35)
+func _add_vertex(st: SurfaceTool, v: Vector3, gx: int, gz: int) -> void:
+	var col := BIOME_COLORS[biomes[_index(gx,gz)]]
+	var variation := 0.018 * sin(v.x * 0.8 + v.z * 0.55)
+	st.set_color(col.lightened(variation))
+	st.add_vertex(v)
 
 func _create_water() -> void:
-	var water := MeshInstance3D.new()
-	water.name = "Lake"
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(world_size * 0.32, world_size * 0.25)
-	water.mesh = plane
-	water.position = Vector3(_lake_center.x, 0.92, _lake_center.y)
-	water.rotation_degrees.y = -18.0
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.20, 0.48, 0.53, 0.78)
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.roughness = 0.18
-	material.metallic = 0.12
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	water.material_override = material
-	add_child(water)
+	_water_material = StandardMaterial3D.new()
+	_water_material.albedo_color = Color(0.20,0.48,0.58,0.82)
+	_water_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_water_material.roughness = 0.18
+	_water_material.metallic = 0.08
+	_rebuild_water()
 
+func _rebuild_water() -> void:
+	for c in _water_root.get_children():
+		c.queue_free()
+	for z in range(grid_resolution):
+		for x in range(grid_resolution):
+			var idx := _index(x,z)
+			if water[idx] <= 0.01:
+				continue
+			var plane := MeshInstance3D.new()
+			var mesh := PlaneMesh.new()
+			mesh.size = Vector2(world_size/grid_resolution,world_size/grid_resolution)
+			plane.mesh = mesh
+			plane.rotation_degrees.x = -90
+			plane.position = _vertex(x,z) + Vector3.UP * (0.12 + water[idx])
+			plane.material_override = _water_material
+			_water_root.add_child(plane)
 
 func _create_vegetation() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -233,55 +211,37 @@ func _create_vegetation() -> void:
 	trunk_mesh.top_radius = 0.13
 	trunk_mesh.bottom_radius = 0.21
 	trunk_mesh.height = 1.8
-	var trunk_material := StandardMaterial3D.new()
-	trunk_material.albedo_color = Color(0.30, 0.20, 0.13)
-	trunk_material.roughness = 1.0
+	var trunk_mat := StandardMaterial3D.new()
+	trunk_mat.albedo_color = Color(0.30,0.20,0.13)
 	var crown_mesh := SphereMesh.new()
 	crown_mesh.radius = 1.0
 	crown_mesh.height = 2.0
 	crown_mesh.radial_segments = 10
 	crown_mesh.rings = 6
-	var crown_materials: Array[StandardMaterial3D] = []
-	for color in [Color(0.22, 0.36, 0.23), Color(0.30, 0.43, 0.27), Color(0.39, 0.48, 0.29)]:
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = color
-		mat.roughness = 1.0
-		crown_materials.append(mat)
-
-	var placed := 0
-	var attempts := 0
-	while placed < tree_count and attempts < tree_count * 8:
-		attempts += 1
-		var x := rng.randf_range(-world_size * 0.46, world_size * 0.46)
-		var z := rng.randf_range(-world_size * 0.46, world_size * 0.46)
-		var y := _height_at(x, z)
-		if y < 1.35 or Vector2(x - _lake_center.x, z - _lake_center.y).length() < world_size * 0.18:
-			continue
-		var tree := Node3D.new()
-		tree.name = "Tree"
-		tree.position = Vector3(x, y, z)
-		var scale_factor := rng.randf_range(0.72, 1.28)
-		tree.scale = Vector3.ONE * scale_factor
+	var mats: Array[StandardMaterial3D] = []
+	for c in [Color(0.22,0.36,0.23),Color(0.30,0.43,0.27),Color(0.39,0.48,0.29)]:
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c
+		mats.append(m)
+	for i in tree_count:
+		var x := rng.randf_range(-world_size*0.46,world_size*0.46)
+		var z := rng.randf_range(-world_size*0.46,world_size*0.46)
+		var t := Node3D.new()
+		t.name = "Tree"
+		t.position = Vector3(x,_generated_height(x,z),z)
+		t.scale = Vector3.ONE * rng.randf_range(0.7,1.25)
 		var trunk := MeshInstance3D.new()
 		trunk.mesh = trunk_mesh
-		trunk.material_override = trunk_material
+		trunk.material_override = trunk_mat
 		trunk.position.y = 0.85
-		tree.add_child(trunk)
+		t.add_child(trunk)
 		var crown := MeshInstance3D.new()
 		crown.mesh = crown_mesh
-		crown.material_override = crown_materials[rng.randi_range(0, crown_materials.size() - 1)]
-		crown.position.y = 2.0
-		crown.scale = Vector3(rng.randf_range(1.05, 1.35), rng.randf_range(1.15, 1.55), rng.randf_range(1.0, 1.3))
-		tree.add_child(crown)
-		var crown_side := MeshInstance3D.new()
-		crown_side.mesh = crown_mesh
-		crown_side.material_override = crown_materials[rng.randi_range(0, crown_materials.size() - 1)]
-		crown_side.position = Vector3(rng.randf_range(-0.55, 0.55), 1.65, rng.randf_range(-0.45, 0.45))
-		crown_side.scale = Vector3(0.78, 0.85, 0.8)
-		tree.add_child(crown_side)
-		add_child(tree)
-		placed += 1
-
+		crown.material_override = mats[rng.randi_range(0,mats.size()-1)]
+		crown.position.y = 1.9
+		crown.scale = Vector3(1.1,1.45,1.1)
+		t.add_child(crown)
+		add_child(t)
 
 func _create_rocks() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -291,76 +251,19 @@ func _create_rocks() -> void:
 	rock_mesh.height = 1.1
 	rock_mesh.radial_segments = 7
 	rock_mesh.rings = 4
-	var rock_material := StandardMaterial3D.new()
-	rock_material.albedo_color = Color(0.43, 0.46, 0.43)
-	rock_material.roughness = 1.0
-	for index in range(rock_count):
-		var x := rng.randf_range(-world_size * 0.47, world_size * 0.47)
-		var z := rng.randf_range(-world_size * 0.47, world_size * 0.47)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.43,0.46,0.43)
+	for i in rock_count:
+		var x := rng.randf_range(-world_size*0.47,world_size*0.47)
+		var z := rng.randf_range(-world_size*0.47,world_size*0.47)
 		var rock := MeshInstance3D.new()
 		rock.name = "Stone"
 		rock.mesh = rock_mesh
-		rock.material_override = rock_material
-		rock.position = Vector3(x, _height_at(x, z) + 0.18, z)
-		rock.rotation = Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(0.0, TAU), rng.randf_range(-0.3, 0.3))
-		rock.scale = Vector3(rng.randf_range(0.65, 1.5), rng.randf_range(0.55, 1.0), rng.randf_range(0.7, 1.35))
+		rock.material_override = mat
+		rock.position = Vector3(x,_generated_height(x,z)+0.18,z)
+		rock.rotation = Vector3(rng.randf_range(-0.3,0.3),rng.randf_range(0.0,TAU),rng.randf_range(-0.3,0.3))
+		rock.scale = Vector3(rng.randf_range(0.65,1.5),rng.randf_range(0.55,1.0),rng.randf_range(0.7,1.35))
 		add_child(rock)
-
-
-func _create_phase2_tools() -> void:
-	var layer := get_node("HUD") as CanvasLayer
-	var panel := PanelContainer.new()
-	panel.name = "WorldEditor"
-	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	panel.position = Vector2(-20, -165)
-	panel.custom_minimum_size = Vector2(290, 125)
-	layer.add_child(panel)
-	var box := VBoxContainer.new()
-	panel.add_child(box)
-	_edit_label = Label.new()
-	box.add_child(_edit_label)
-	var row := HBoxContainer.new()
-	box.add_child(row)
-	for item in ["Meadow","Forest","Wetland","Rock","Dry"]:
-		var b := Button.new()
-		b.text = item
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(_choose_biome.bind(item))
-		row.add_child(b)
-	var help := Label.new()
-	help.text = "TAB editor · Left: sculpt · Right: biome · [ ] radius"
-	help.add_theme_font_size_override("font_size", 10)
-	box.add_child(help)
-	_update_edit_label()
-
-func _choose_biome(name: String) -> void:
-	_active_biome = ["Meadow","Forest","Wetland","Rock","Dry"].find(name)
-	_update_edit_label()
-
-func _update_edit_label() -> void:
-	if _edit_label:
-		_edit_label.text = "WORLD EDIT · %s · Brush %.1fm" % [["Meadow","Forest","Wetland","Rock","Dry"][_active_biome], _brush_radius]
-
-func _ground_point(pos: Vector2) -> Vector3:
-	var origin := _camera.project_ray_origin(pos)
-	var direction := _camera.project_ray_normal(pos)
-	if absf(direction.y) < 0.0001: return Vector3.ZERO
-	return origin + direction * (-origin.y / direction.y)
-
-func _edit_ground(pos: Vector2) -> void:
-	var point := _ground_point(pos)
-	if point == Vector3.ZERO: return
-	_edit_label.text = "SCULPT BRUSH %.1fm · prototype tool" % _brush_radius
-
-func _paint_biome(pos: Vector2) -> void:
-	var point := _ground_point(pos)
-	if point == Vector3.ZERO: return
-	var palette := [Color(0.35,0.46,0.34), Color(0.27,0.40,0.27), Color(0.40,0.48,0.37), Color(0.48,0.49,0.45), Color(0.49,0.44,0.31)]
-	var terrain := get_node_or_null("SculptedTerrain") as MeshInstance3D
-	if terrain:
-		var material := terrain.material_override as StandardMaterial3D
-		if material: material.albedo_color = palette[_active_biome]
-		_edit_label.text = "Biome preview · %s" % ["Meadow","Forest","Wetland","Rock","Dry"][_active_biome]
 
 func _create_camera() -> void:
 	_camera = Camera3D.new()
@@ -368,78 +271,271 @@ func _create_camera() -> void:
 	_camera.current = true
 	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	_camera.size = world_size * 0.55
-	_camera.fov = 45.0
 	add_child(_camera)
-	_update_camera(0.0)
+	_update_camera()
 
-
-func _update_camera(delta: float) -> void:
-	if _camera == null:
-		return
-	var movement := Vector2.ZERO
-	if Input.is_action_pressed("camera_forward"):
-		movement.y -= 1.0
-	if Input.is_action_pressed("camera_back"):
-		movement.y += 1.0
-	if Input.is_action_pressed("camera_left"):
-		movement.x -= 1.0
-	if Input.is_action_pressed("camera_right"):
-		movement.x += 1.0
-	if movement.length() > 0.0:
-		movement = movement.normalized()
-		var forward := Vector3(sin(_camera_yaw), 0.0, cos(_camera_yaw))
-		var right := Vector3(cos(_camera_yaw), 0.0, -sin(_camera_yaw))
-		_camera_pivot += (right * movement.x + forward * movement.y) * delta * 18.0
-
+func _update_camera() -> void:
 	var horizontal := cos(_camera_pitch) * _camera_distance
-	var offset := Vector3(sin(_camera_yaw) * horizontal, sin(_camera_pitch) * _camera_distance, cos(_camera_yaw) * horizontal)
+	var offset := Vector3(sin(_camera_yaw)*horizontal,sin(_camera_pitch)*_camera_distance,cos(_camera_yaw)*horizontal)
 	_camera.global_position = _camera_pivot + offset
-	_camera.look_at(_camera_pivot, Vector3.UP)
+	_camera.look_at(_camera_pivot,Vector3.UP)
 
+func _process(delta: float) -> void:
+	var move := Vector2.ZERO
+	if Input.is_action_pressed("camera_forward"): move.y -= 1
+	if Input.is_action_pressed("camera_back"): move.y += 1
+	if Input.is_action_pressed("camera_left"): move.x -= 1
+	if Input.is_action_pressed("camera_right"): move.x += 1
+	if move.length_squared() > 0:
+		var f := Vector3(sin(_camera_yaw),0,cos(_camera_yaw))
+		var r := Vector3(cos(_camera_yaw),0,-sin(_camera_yaw))
+		_camera_pivot += (r*move.x+f*move.y).normalized()*delta*18.0
+	_update_camera()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_MIDDLE:
+			_dragging_mouse = event.pressed
+			_last_mouse = event.position
+		elif event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
+			_camera_distance = maxf(12.0,_camera_distance-2.5)
+			_update_camera()
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
+			_camera_distance = minf(90.0,_camera_distance+2.5)
+			_update_camera()
+		elif event.button_index == MOUSE_BUTTON_LEFT and event.pressed and _edit_mode:
+			_apply_tool(event.position)
+	if event is InputEventMouseMotion and _dragging_mouse:
+		var delta_mouse: Vector2 = event.position-_last_mouse
+		_camera_yaw -= delta_mouse.x*0.006
+		_camera_pitch = clampf(_camera_pitch-delta_mouse.y*0.004,deg_to_rad(24),deg_to_rad(72))
+		_last_mouse = event.position
+		_update_camera()
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_touches[event.index] = event.position
+		else:
+			_touches.erase(event.index)
+			_pinch_distance = 0.0
+	elif event is InputEventScreenDrag:
+		if _touches.has(event.index):
+			var old: Vector2 = _touches[event.index]
+			_touches[event.index] = event.position
+			if _touches.size() == 1:
+				_camera_pivot += Vector3(-event.relative.x,0,-event.relative.y)*0.035
+				_update_camera()
+			elif _touches.size() >= 2:
+				var pts: Array = _touches.values()
+				var dist: float = pts[0].distance_to(pts[1])
+				if _pinch_distance > 0:
+					_camera_distance = clampf(_camera_distance-(dist-_pinch_distance)*0.035,12.0,90.0)
+				_pinch_distance = dist
+				_update_camera()
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_SPACE: SimulationClock.toggle_pause()
+			KEY_1: SimulationClock.set_speed(1.0)
+			KEY_2: SimulationClock.set_speed(2.0)
+			KEY_3: SimulationClock.set_speed(4.0)
+			KEY_TAB: _edit_mode = not _edit_mode
+
+func _screen_to_world_ground(pos: Vector2) -> Vector3:
+	var origin := _camera.project_ray_origin(pos)
+	var dir := _camera.project_ray_normal(pos)
+	if absf(dir.y) < 0.0001: return Vector3.ZERO
+	var t := -origin.y/dir.y
+	if t < 0: return Vector3.ZERO
+	return origin+dir*t
+
+func _apply_tool(screen_pos: Vector2) -> void:
+	var point := _screen_to_world_ground(screen_pos)
+	var half := world_size*0.5
+	if point == Vector3.ZERO or abs(point.x)>half or abs(point.z)>half: return
+	var gx := clampi(roundi((point.x+half)/world_size*grid_resolution),0,grid_resolution)
+	var gz := clampi(roundi((point.z+half)/world_size*grid_resolution),0,grid_resolution)
+	var step := world_size/grid_resolution
+	var changed := false
+	for z in range(maxi(0,gz-int(_brush_radius/step)),mini(grid_resolution+1,gz+int(_brush_radius/step)+1)):
+		for x in range(maxi(0,gx-int(_brush_radius/step)),mini(grid_resolution+1,gx+int(_brush_radius/step)+1)):
+			var idx := _index(x,z)
+			var dx := (x-gx)*step
+			var dz := (z-gz)*step
+			var dist := Vector2(dx,dz).length()
+			if dist>_brush_radius: continue
+			var falloff := 1.0-dist/_brush_radius
+			match _tool:
+				"Raise": heights[idx] += _brush_strength*falloff
+				"Lower": heights[idx] -= _brush_strength*falloff
+				"Smooth":
+					var avg := _neighbor_average(x,z)
+					heights[idx] = lerpf(heights[idx],avg,_brush_strength*falloff)
+				"Flatten":
+					heights[idx] = lerpf(heights[idx],heights[_index(gx,gz)],_brush_strength*falloff)
+				"Biome":
+					biomes[idx] = _active_biome
+				"Water":
+					water[idx] = minf(2.0,water[idx]+_brush_strength*falloff)
+				"Erase Water":
+					water[idx] = maxf(0.0,water[idx]-_brush_strength*falloff)
+			changed = true
+	if changed:
+		if _tool=="Raise" or _tool=="Lower" or _tool=="Smooth" or _tool=="Flatten": _rebuild_terrain()
+		if _tool=="Water" or _tool=="Erase Water": _rebuild_water()
+		_update_editor_label()
+
+func _neighbor_average(x:int,z:int)->float:
+	var total:=0.0
+	var n:=0
+	for dz in range(-1,2):
+		for dx in range(-1,2):
+			var xx:=clampi(x+dx,0,grid_resolution)
+			var zz:=clampi(z+dz,0,grid_resolution)
+			total+=heights[_index(xx,zz)]
+			n+=1
+	return total/float(n)
+
+func _rebuild_water() -> void:
+	for c in _water_root.get_children(): c.queue_free()
+	for z in range(grid_resolution):
+		for x in range(grid_resolution):
+			var idx:=_index(x,z)
+			if water[idx]<=0.01: continue
+			var p:=_vertex(x,z)
+			var mesh:=PlaneMesh.new()
+			mesh.size=Vector2(world_size/grid_resolution,world_size/grid_resolution)
+			var m:=MeshInstance3D.new()
+			m.mesh=mesh
+			m.rotation_degrees.x=-90
+			m.position=p+Vector3.UP*(0.12+water[idx])
+			m.material_override=_water_material
+			_water_root.add_child(m)
 
 func _create_hud() -> void:
-	var layer := CanvasLayer.new()
-	layer.name = "HUD"
+	var layer:=CanvasLayer.new()
+	layer.name="HUD"
 	add_child(layer)
+	var top:=PanelContainer.new()
+	top.position=Vector2(18,18)
+	top.add_theme_constant_override("panel",0)
+	layer.add_child(top)
+	var v:=VBoxContainer.new()
+	top.add_child(v)
+	var title:=Label.new()
+	title.text="BIOSPHERE"
+	title.add_theme_font_size_override("font_size",20)
+	v.add_child(title)
+	var sub:=Label.new()
+	sub.text="WORLD BUILDER · PHASE 2"
+	sub.add_theme_font_size_override("font_size",10)
+	v.add_child(sub)
+	var bottom:=PanelContainer.new()
+	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	bottom.position=Vector2(18,-82)
+	layer.add_child(bottom)
+	var bv:=VBoxContainer.new()
+	bottom.add_child(bv)
+	_clock_label=Label.new()
+	bv.add_child(_clock_label)
+	_status_label=Label.new()
+	_status_label.text="Touch: drag pan · pinch zoom | Mouse: wheel zoom"
+	bv.add_child(_status_label)
 
-	var top_panel := PanelContainer.new()
-	top_panel.position = Vector2(28.0, 24.0)
-	top_panel.custom_minimum_size = Vector2(300.0, 0.0)
-	layer.add_child(top_panel)
-	var top_box := VBoxContainer.new()
-	top_box.add_theme_constant_override("separation", 4)
-	top_panel.add_child(top_box)
+func _create_editor() -> void:
+	var hud:=get_node("HUD")
+	var panel:=PanelContainer.new()
+	panel.name="WorldEditor"
+	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	panel.position=Vector2(-12,-260)
+	panel.custom_minimum_size=Vector2(270,245)
+	hud.add_child(panel)
+	var v:=VBoxContainer.new()
+	v.add_theme_constant_override("separation",5)
+	panel.add_child(v)
+	_editor_label=Label.new()
+	_editor_label.text="Editor · Raise"
+	v.add_child(_editor_label)
+	var tool_grid:=GridContainer.new()
+	tool_grid.columns=3
+	v.add_child(tool_grid)
+	for t in ["Raise","Lower","Smooth","Flatten","Biome","Water","Erase Water"]:
+		var btn:=Button.new()
+		btn.text=t
+		btn.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		btn.pressed.connect(_select_tool.bind(t))
+		tool_grid.add_child(btn)
+	var biome_row:=HBoxContainer.new()
+	v.add_child(biome_row)
+	for i in BIOME_NAMES.size():
+		var b:=Button.new()
+		b.text=BIOME_NAMES[i]
+		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		b.pressed.connect(_select_biome.bind(i))
+		biome_row.add_child(b)
+	_brush_slider=HSlider.new()
+	_brush_slider.min_value=1
+	_brush_slider.max_value=10
+	_brush_slider.step=0.5
+	_brush_slider.value=_brush_radius
+	_brush_slider.value_changed.connect(func(val): _brush_radius=val; _update_editor_label())
+	v.add_child(_brush_slider)
+	_strength_slider=HSlider.new()
+	_strength_slider.min_value=0.1
+	_strength_slider.max_value=2.0
+	_strength_slider.step=0.1
+	_strength_slider.value=_brush_strength
+	_strength_slider.value_changed.connect(func(val): _brush_strength=val; _update_editor_label())
+	v.add_child(_strength_slider)
+	var actions:=HBoxContainer.new()
+	v.add_child(actions)
+	for pair in [["Save","save_world"],["Load","load_world"],["Undo","undo_edit"]]:
+		var b:=Button.new()
+		b.text=pair[0]
+		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		b.pressed.connect(Callable(self,pair[1]))
+		actions.add_child(b)
+	_update_editor_label()
 
-	var title := Label.new()
-	title.text = "BIOSPHERE"
-	title.add_theme_font_size_override("font_size", 22)
-	title.add_theme_color_override("font_color", Color(0.16, 0.25, 0.21))
-	top_box.add_child(title)
+func _select_tool(t:String) -> void:
+	_tool=t
+	_update_editor_label()
 
-	var subtitle := Label.new()
-	subtitle.text = "THE LIVING WORLD  /  PROTOTYPE 01"
-	subtitle.add_theme_font_size_override("font_size", 10)
-	subtitle.add_theme_color_override("font_color", Color(0.34, 0.43, 0.37))
-	top_box.add_child(subtitle)
+func _select_biome(idx:int) -> void:
+	_active_biome=idx
+	_tool="Biome"
+	_update_editor_label()
 
-	var bottom_panel := PanelContainer.new()
-	bottom_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	bottom_panel.position = Vector2(28.0, -92.0)
-	bottom_panel.custom_minimum_size = Vector2(340.0, 58.0)
-	layer.add_child(bottom_panel)
-	var bottom_box := VBoxContainer.new()
-	bottom_panel.add_child(bottom_box)
-	_clock_label = Label.new()
-	_clock_label.add_theme_font_size_override("font_size", 15)
-	bottom_box.add_child(_clock_label)
-	_status_label = Label.new()
-	_status_label.text = "SPACE  Pause  ·  1 / 2 / 3  Speed  ·  MMB  Rotate  ·  Wheel  Zoom"
-	_status_label.add_theme_font_size_override("font_size", 10)
-	bottom_box.add_child(_status_label)
+func _update_editor_label() -> void:
+	if _editor_label:
+		_editor_label.text="Tool: %s · Biome: %s · Brush %.1f · Strength %.1f" % [_tool,BIOME_NAMES[_active_biome],_brush_radius,_brush_strength]
 
+func save_world() -> void:
+	var data={"size":world_size,"resolution":grid_resolution,"seed":world_seed,"heights":Array(heights),"biomes":Array(biomes),"water":Array(water)}
+	var f:=FileAccess.open(SAVE_PATH,FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(data))
+		_editor_label.text="Saved: "+SAVE_PATH
 
-func _on_clock_changed(day: int, hour: int, season: String) -> void:
-	if _clock_label != null:
-		var state := "PAUSED" if SimulationClock.paused else "RUNNING ×%.1f" % SimulationClock.speed_multiplier
-		_clock_label.text = "%s  ·  %02d:00  ·  %s" % ["DAY %03d" % day, hour, season.to_upper()]
-		_status_label.text = "%s     SPACE Pause  ·  1/2/3 Speed  ·  MMB Rotate  ·  Wheel Zoom" % state
+func load_world() -> void:
+	if not FileAccess.file_exists(SAVE_PATH): return
+	var f:=FileAccess.open(SAVE_PATH,FileAccess.READ)
+	if not f: return
+	var parsed=JSON.parse_string(f.get_as_text())
+	if typeof(parsed)!=TYPE_DICTIONARY: return
+	if int(parsed.get("resolution",-1))!=grid_resolution or float(parsed.get("size",-1))!=world_size: return
+	if not parsed.has("heights") or parsed.heights.size()!=heights.size(): return
+	heights=PackedFloat32Array(parsed.heights)
+	biomes=PackedInt32Array(parsed.biomes)
+	water=PackedFloat32Array(parsed.water)
+	_rebuild_terrain()
+	_rebuild_water()
+	_editor_label.text="World loaded"
+
+func undo_edit() -> void:
+	_editor_label.text="Undo unavailable: edits are saved per world. Use Load to restore saved state."
+
+func _on_clock_changed(day:int,hour:int,season:String) -> void:
+	if _clock_label:
+		var state="PAUSED" if SimulationClock.paused else "RUNNING ×%.1f" % SimulationClock.speed_multiplier
+	_clock_label.text="%s · %02d:00 · %s" % ["DAY %03d" % day,hour,season.to_upper()]
+	if _status_label:
+		_status_label.text="%s  ·  Space pause  ·  1/2/3 speed  ·  Touch drag/pinch" % state
