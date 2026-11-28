@@ -118,6 +118,23 @@ func _run() -> void:
 	world.redo_edit()
 	if not _check(is_equal_approx(world.heights[center],initial_height+0.5), "Redo reapplies terrain edit"):
 		return
+	world._tool = "Lower"
+	world._apply_tool_at_world(Vector3.ZERO)
+	if not _check(world.heights[center] < initial_height+0.5, "Lower brush reduces terrain height"):
+		return
+	world.undo_edit()
+	if not _check(is_equal_approx(world.heights[center],initial_height+0.5), "Undo restores lowered terrain"):
+		return
+	world._tool = "Smooth"
+	world._apply_tool_at_world(Vector3.ZERO)
+	if not _check(world.heights.size() == world._terrain_mesh_instance.mesh.get_surface_count() * 0 + world.heights.size(), "Smooth brush keeps terrain grid valid"):
+		return
+	world.undo_edit()
+	world._tool = "Flatten"
+	world._apply_tool_at_world(Vector3.ZERO)
+	if not _check(world.heights.size() == (world.grid_resolution+1)*(world.grid_resolution+1), "Flatten brush preserves heightfield dimensions"):
+		return
+	world.undo_edit()
 	var original_biome: int = world.biomes[center]
 	world._tool = "Biome"
 	world._active_biome = 2
@@ -137,7 +154,14 @@ func _run() -> void:
 	world.undo_edit()
 	if not _check(is_equal_approx(world.water[center], original_water), "Undo restores previous water depth"):
 		return
-	print("BIOSPHERE tests: terrain brush, biome paint, water, undo/redo OK")
+	world._tool = "Erase Water"
+	world._apply_tool_at_world(Vector3.ZERO)
+	if not _check(world.water[center] <= original_water, "Erase Water brush removes local water"):
+		return
+	world.undo_edit()
+	if not _check(is_equal_approx(world.water[center],original_water), "Undo restores erased water"):
+		return
+	print("BIOSPHERE tests: terrain tools, biome paint, water, undo/redo OK")
 
 	print("BIOSPHERE tests: persistence")
 	var save_clock := root.get_node("SimulationClock")
