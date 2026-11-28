@@ -674,12 +674,23 @@ func save_world() -> void:
 	if directory == null:
 		_editor_label.text = "Save failed · storage unavailable"
 		return
-	if FileAccess.file_exists(SAVE_PATH):
-		directory.remove(SAVE_PATH.get_file())
+	var backup_name := SAVE_PATH.get_file() + ".bak"
+	var had_previous_save := FileAccess.file_exists(SAVE_PATH)
+	if had_previous_save:
+		if FileAccess.file_exists("user://" + backup_name):
+			directory.remove(backup_name)
+		var backup_error := directory.rename(SAVE_PATH.get_file(),backup_name)
+		if backup_error != OK:
+			_editor_label.text = "Save failed · could not preserve previous save"
+			return
 	var rename_error := directory.rename(temporary_path.get_file(),SAVE_PATH.get_file())
 	if rename_error != OK:
+		if had_previous_save:
+			directory.rename(backup_name,SAVE_PATH.get_file())
 		_editor_label.text = "Save failed · " + error_string(rename_error)
 		return
+	if had_previous_save:
+		directory.remove(backup_name)
 	_editor_label.text = "World saved · " + SAVE_PATH.get_file()
 
 func load_world() -> void:
