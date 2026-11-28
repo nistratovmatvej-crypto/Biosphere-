@@ -169,6 +169,7 @@ func _run() -> void:
 	clock.day = 1
 	clock.hour = 8
 	clock._elapsed = 0.0
+	clock.set_speed(1.0)
 	clock.set_paused(false)
 	clock._process(3.1)
 	if not _check(clock.hour == 9, "Clock advances one hour"):
