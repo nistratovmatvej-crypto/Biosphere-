@@ -526,12 +526,16 @@ func _create_hud() -> void:
 	theme.set_color("font_color","Button",Color(0.88,0.91,0.82))
 	theme.set_color("font_hover_color","Button",Color(1.0,1.0,0.94))
 	theme.set_color("font_pressed_color","Button",Color(1.0,1.0,0.94))
-	layer.theme = theme
+	var root_control := Control.new()
+	root_control.name = "Root"
+	root_control.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root_control.theme = theme
+	layer.add_child(root_control)
 	add_child(layer)
 	var top:=PanelContainer.new()
 	top.position=Vector2(18,18)
 	top.add_theme_constant_override("panel",0)
-	layer.add_child(top)
+	root_control.add_child(top)
 	var v:=VBoxContainer.new()
 	top.add_child(v)
 	var title:=Label.new()
@@ -546,7 +550,7 @@ func _create_hud() -> void:
 	var bottom:=PanelContainer.new()
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	bottom.position=Vector2(18,-82)
-	layer.add_child(bottom)
+	root_control.add_child(bottom)
 	var bv:=VBoxContainer.new()
 	bottom.add_child(bv)
 	_clock_label=Label.new()
@@ -559,7 +563,7 @@ func _create_hud() -> void:
 	bv.add_child(_status_label)
 
 func _create_editor() -> void:
-	var hud:=get_node("HUD")
+	var hud:=get_node("HUD/Root")
 	var panel:=PanelContainer.new()
 	panel.name="WorldEditor"
 	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
