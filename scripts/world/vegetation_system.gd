@@ -219,7 +219,8 @@ func _visual_scale(plant: Dictionary, species: Dictionary) -> float:
 
 func _seed_population() -> void:
  var attempts := 0
- while plants.size() < INITIAL_POPULATION and attempts < INITIAL_POPULATION * 12:
+ var target_population: int = clampi(int(world.tree_count),40,MAX_POPULATION)
+ while plants.size() < target_population and attempts < target_population * 12:
   attempts += 1
   var x := rng.randf_range(-world.world_size*0.46,world.world_size*0.46)
   var z := rng.randf_range(-world.world_size*0.46,world.world_size*0.46)
@@ -307,8 +308,8 @@ func _update_soil() -> void:
  for plant in plants:
   var cell := _cell(float(plant.x),float(plant.z))
   var species: Dictionary = SPECIES[int(plant.species)]
-  fertility[cell] = clampf(float(fertility[cell])+0.000025,0.0,1.0)
-  moisture[cell] = clampf(float(moisture[cell])-float(species.growth)*0.0015,0.0,1.0)
+  fertility[cell] = clampf(float(fertility[cell])-float(species.growth)*0.00035+0.000004,0.08,1.0)
+  moisture[cell] = clampf(float(moisture[cell])-float(species.growth)*0.0015,0.04,1.0)
 
 func _crowd_count(x: float, z: float, species_index: int) -> int:
  var count := 0
@@ -405,6 +406,12 @@ func load_data(data: Dictionary) -> bool:
   if absf(float(item.x)) > world.world_size*0.5 or absf(float(item.z)) > world.world_size*0.5:
    return false
   if float(item.health) < 0.0 or float(item.health) > 1.0 or float(item.size) < 0.0 or float(item.size) > 1.0:
+   return false
+  if float(item.age_days) < 0.0 or float(item.energy) < 0.0 or float(item.energy) > 1.0 or float(item.stress) < 0.0 or float(item.stress) > 1.0:
+   return false
+  if not ["Seedling","Young","Mature","Declining"].has(String(item.stage)):
+   return false
+  if int(item.id) <= 0:
    return false
   candidate_plants.append(item.duplicate(true))
   max_id = maxi(max_id,int(item.id))
