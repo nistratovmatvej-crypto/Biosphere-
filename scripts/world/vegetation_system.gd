@@ -89,7 +89,7 @@ void fragment() {
 """
   var material := ShaderMaterial.new()
   material.shader = foliage_shader
-  material.set_shader_parameter("foliage_atlas",load("res://assets/plants/foliage_atlas.svg"))
+  material.set_shader_parameter("foliage_atlas",world._load_svg_texture("res://assets/plants/foliage_atlas.svg"))
   materials[species.id] = material
   meshes[species.id] = _create_species_mesh(String(species.id),int(species.kind),species.color)
 
