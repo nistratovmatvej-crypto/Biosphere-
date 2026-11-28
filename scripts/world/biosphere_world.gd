@@ -106,17 +106,11 @@ func _generated_height(x: float, z: float) -> float:
 func _create_environment() -> void:
 	var we := WorldEnvironment.new()
 	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	var sky := Sky.new()
-	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.30,0.48,0.58)
-	sm.sky_horizon_color = Color(0.78,0.82,0.76)
-	sm.ground_bottom_color = Color(0.20,0.27,0.24)
-	sm.ground_horizon_color = Color(0.67,0.72,0.64)
-	sky.sky_material = sm
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.72
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.63,0.74,0.70)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.72,0.79,0.70)
+	env.ambient_light_energy = 0.78
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.05
 	env.fog_enabled = true
