@@ -5,12 +5,15 @@
 ## Current status
 
 **Phase 1 — technical foundation: complete (headless CI verified)**  
-**Phase 2 — world and terrain: started**
+**Phase 2 — world and terrain: in progress**
 
 The repository currently contains the first Godot project foundation:
 - Godot 4 project configuration.
 - Procedurally generated sculpted terrain.
 - A small lake, stylized trees and rocks.
+- Seeded terrain noise and broad terrain color regions.
+- Biome palette panel (meadow, forest, wetland, rock, dry) and editor mode shell.
+- Mobile renderer configuration to keep Android/tablet builds feasible.
 - Orthographic isometric-style camera with pan, rotate and zoom.
 - Central simulation clock with pause and speed controls.
 - Minimal in-world HUD.
@@ -20,7 +23,7 @@ This is a functional foundation prototype, not a finished game. The current plac
 ## Requirements
 
 - Godot 4.3 or newer
-- Desktop target: Windows 10/11 x64
+- Desktop target: Windows 10/11 x64 and Android (planned/test builds)
 
 ## Run
 
