@@ -190,8 +190,21 @@ func _rebuild_terrain() -> void:
 	_terrain_mesh_instance.mesh = mesh
 	for child in _terrain_body.get_children():
 		child.queue_free()
+	var collision_faces := PackedVector3Array()
+	for z in range(grid_resolution):
+		for x in range(grid_resolution):
+			var a := _vertex(x,z)
+			var b := _vertex(x+1,z)
+			var d := _vertex(x+1,z+1)
+			var e := _vertex(x,z+1)
+			collision_faces.append(a)
+			collision_faces.append(e)
+			collision_faces.append(b)
+			collision_faces.append(b)
+			collision_faces.append(e)
+			collision_faces.append(d)
 	var shape := ConcavePolygonShape3D.new()
-	shape.set_faces(mesh.get_faces())
+	shape.set_faces(collision_faces)
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
 	_terrain_body.add_child(cs)
