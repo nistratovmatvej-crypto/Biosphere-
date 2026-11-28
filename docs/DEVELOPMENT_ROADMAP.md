@@ -13,10 +13,18 @@
 
 ## Phase 2 — World and terrain
 - [x] Configurable world dimensions and generation seed
-- [ ] Terrain heightfield and biome data
-- [ ] Water bodies and shoreline transitions
-- [ ] Terrain sculpting and painting tools
-- [ ] Undo/redo and world editing
+- [x] Terrain heightfield and biome data
+- [x] Localized biome painting (meadow, forest, wetland, rock, dry)
+- [x] Water painting/removal and generated water surface mesh
+- [x] Terrain sculpting (raise, lower, smooth, flatten)
+- [x] Brush radius and strength controls
+- [x] Undo/redo for terrain, biome, and water editing
+- [x] Local JSON save/load with data-size validation
+- [x] Desktop camera pan/orbit/zoom and mouse terrain editing
+- [x] Mobile touch tap editing, drag pan, pinch zoom, two-finger camera rotation
+- [x] Phase 2 headless regression checks in GitHub Actions
+
+**Exit criteria:** editor tools change persistent world data, terrain mesh and collision are rebuilt, biomes are local, water surface is generated, save/load and undo/redo work, desktop and touch controls are present. CI headless test passed. Mobile hardware and desktop GUI remain untested.
 
 ## Phase 3 — Vegetation
 - [ ] Species data resources
