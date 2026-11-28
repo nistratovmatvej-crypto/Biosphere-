@@ -27,11 +27,21 @@
 **Exit criteria:** editor tools change persistent world data, terrain mesh and collision are rebuilt, biomes are local, water surface is generated, save/load and undo/redo work, desktop and touch controls are present. CI headless test passed. Mobile hardware and desktop GUI remain untested.
 
 ## Phase 3 — Vegetation
-- [ ] Species data resources
-- [ ] Plant life-cycle states
-- [ ] Growth requirements and resource use
-- [ ] Seed dispersal and competition
-- [ ] Seasonal appearance
+- [x] Shared species catalog with 10 data-driven plant types (trees, conifers, fern, grasses, reeds, wildflower, moss)
+- [x] Individual plant records (ID, age, size, health, energy, stress, stage, location)
+- [x] Seedling/young/mature/declining life stages
+- [x] Growth driven by local moisture/light/fertility fitness
+- [x] Health/stress and age-based mortality
+- [x] Seed reproduction, radius dispersal and species-specific local crowding
+- [x] Biome eligibility and proximity to painted water influence
+- [x] Soil moisture/fertility feedback
+- [x] Winter growth slowdown
+- [x] Procedural species meshes/materials and visual growth scaling
+- [x] Population cap, species statistics, individual inspection
+- [x] Vegetation save/load serialization integrated with world save
+- [x] Phase 3 regression checks added to headless CI
+
+**Phase 3 scope note:** This implementation is a working simplified plant simulation, not a full ecological model. Pollination, detailed soil chemistry, nutrient cycling, season-specific art, and advanced climate/weather interactions remain future work.
 
 ## Phase 4 — Animals
 - [ ] Species and individual data
