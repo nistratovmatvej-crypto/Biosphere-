@@ -229,9 +229,28 @@ func _add_vertex(st: SurfaceTool, v: Vector3, gx: int, gz: int) -> void:
 	st.add_vertex(v)
 
 func _create_water() -> void:
+	var water_shader := Shader.new()
+	water_shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
+uniform vec4 water_tint : source_color = vec4(0.24, 0.48, 0.52, 0.86);
+uniform float wave_strength = 0.018;
+void fragment() {
+ vec2 uv = UV;
+ float wave_a = sin(uv.x * 34.0 + TIME * 0.42) * cos(uv.y * 27.0 - TIME * 0.31);
+ float wave_b = sin((uv.x + uv.y) * 52.0 - TIME * 0.22);
+ float shimmer = (wave_a + wave_b) * wave_strength;
+ ALBEDO = water_tint.rgb + vec3(shimmer * 0.7, shimmer, shimmer * 1.1);
+ ALPHA = water_tint.a;
+ ROUGHNESS = 0.22;
+ METALLIC = 0.04;
+ SPECULAR = 0.62;
+}
+"""
+	var water_shader_material := ShaderMaterial.new()
+	water_shader_material.shader = water_shader
 	_water_material = StandardMaterial3D.new()
 	_water_material.albedo_color = Color(0.20,0.48,0.58,0.82)
-	_water_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_water_material.roughness = 0.18
 	_water_material.metallic = 0.08
 	_rebuild_water()
@@ -477,7 +496,8 @@ func _create_hud() -> void:
 	top.add_child(v)
 	var title:=Label.new()
 	title.text="BIOSPHERE"
-	title.add_theme_font_size_override("font_size",20)
+	title.add_theme_font_size_override("font_size",22)
+	title.add_theme_color_override("font_color",Color(0.78,0.88,0.68))
 	v.add_child(title)
 	var sub:=Label.new()
 	sub.text="A LIVING WORLD · PHASES 01—03"
@@ -501,10 +521,10 @@ func _create_editor() -> void:
 	panel.name="WorldEditor"
 	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	panel.position=Vector2(-12,-332)
-	panel.custom_minimum_size=Vector2(300,320)
+	panel.custom_minimum_size=Vector2(320,340)
 	hud.add_child(panel)
 	var v:=VBoxContainer.new()
-	v.add_theme_constant_override("separation",5)
+	v.add_theme_constant_override("separation",7)
 	panel.add_child(v)
 	_editor_label=Label.new()
 	_editor_label.text="Editor · Raise"
