@@ -6,23 +6,23 @@
 
 **Phase 1 — technical foundation: complete (headless CI verified)**  
 **Phase 2 — World Builder: implemented and headless CI verified**  
-**Phase 3 — Vegetation: implemented; CI validation in progress**
+**Phase 3 — Vegetation: implemented; headless CI validation active**
 
 Verified project foundations:
 - Godot 4.3 project and main scene.
-- Seeded terrain heightfield mesh with collision.
+- Seeded terrain heightfield mesh with explicit triangle collision data and biome-aware procedural surface shading.
 - Local painting for meadow, forest, wetland, rock and dry biomes.
 - Raise, lower, smooth and flatten terrain tools.
-- Water painting/removal with generated water mesh.
+- A generated starting lake plus water painting/removal with an animated procedural water material.
 - Adjustable brush radius and strength.
 - Undo/redo for terrain, biome and water edits.
 - Local JSON world save/load with array-size validation.
 - Orthographic camera pan/orbit and functional zoom.
 - Mouse editing and touch tap-to-edit, drag-to-pan, pinch zoom and two-finger camera rotation.
 - Central simulation clock with pause/speed controls.
-- Headless tests for world generation, terrain editing, biomes, water, undo/redo, persistence and clock.
+- Headless regression tests for terrain collision, world generation, terrain editing, biomes, water, undo/redo, world and vegetation persistence, species meshes, life-cycle ticks and clock.
 
-Phase 3 adds a data-driven plant catalog (10 species), individual plant state, seedling/young/mature/declining stages, growth, stress and health, environmental suitability, seed reproduction and local spread, biome/water influence, soil moisture/fertility feedback, seasonal growth slowdown, population cap, inspection and vegetation persistence in world saves. Vegetation uses procedural mesh forms and materials rather than placeholder imported art. This is a functional prototype system—not a complete high-fidelity ecological model. Animal simulation, pollination, nutrient cycling, advanced weather, production art and real-device testing remain future work.
+Phase 3 adds a data-driven plant catalog (12 species), individual plant state, seedling/young/mature/declining stages, growth, stress and health, environmental suitability, seed reproduction and local spread, biome/water influence, soil moisture/fertility feedback, seasonal growth slowdown, population cap, individual inspection and vegetation persistence in world saves. Procedural species meshes distinguish broadleaf trees, conifers, ferns, grasses, flowering plants and moss. The HUD reports live plant and species counts; switching to View mode and tapping terrain inspects a nearby plant. This is a functional simulation prototype, not a complete high-fidelity ecological model. Animal simulation, pollination, detailed nutrient cycling, advanced weather, production-grade hand-painted assets and real-device testing remain future work. The art direction targets an original, soft naturalistic isometric diorama; it is not a visual match to Terra Nil and does not reuse its protected assets.
 ## Requirements
 
 - Godot 4.3 or newer
@@ -56,7 +56,7 @@ Phase 3 adds a data-driven plant catalog (10 species), individual plant state, s
 | Pinch | Zoom |
 | Two-finger move | Orbit camera |
 
-Editor tools: Raise, Lower, Smooth, Flatten, Biome, Water, Erase Water. Undo/redo, Save and Load are available in the editor panel.
+Editor tools: Raise, Lower, Smooth, Flatten, Biome, Water, Erase Water. Undo/redo, Save and Load are available in the editor panel. Press Tab to switch between Edit and View; in View mode, tap/click near a plant to inspect its species, life stage, health and age.
 ## Project structure
 
 ```
@@ -69,7 +69,7 @@ BIOSPHERE/
 │   ├── core/
 │   │   └── simulation_clock.gd
 │   └── world/
-│       └── biosphere_world.gd
+│       ├── biosphere_world.gd\n│       └── vegetation_system.gd
 ├── assets/
 │   ├── animals/
 │   ├── environment/
