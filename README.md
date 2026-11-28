@@ -5,7 +5,8 @@
 ## Current status
 
 **Phase 1 — technical foundation: complete (headless CI verified)**  
-**Phase 2 — World Builder: implemented and headless CI verified**
+**Phase 2 — World Builder: implemented and headless CI verified**  
+**Phase 3 — Vegetation: implemented; CI validation in progress**
 
 Verified project foundations:
 - Godot 4.3 project and main scene.
@@ -21,7 +22,7 @@ Verified project foundations:
 - Central simulation clock with pause/speed controls.
 - Headless tests for world generation, terrain editing, biomes, water, undo/redo, persistence and clock.
 
-Phase 2 is a verified functional editor foundation. Plant/animal simulation, deeper ecology, advanced hydrology, production art and real-device testing remain future work.
+Phase 3 adds a data-driven plant catalog (10 species), individual plant state, seedling/young/mature/declining stages, growth, stress and health, environmental suitability, seed reproduction and local spread, biome/water influence, soil moisture/fertility feedback, seasonal growth slowdown, population cap, inspection and vegetation persistence in world saves. Vegetation uses procedural mesh forms and materials rather than placeholder imported art. This is a functional prototype system—not a complete high-fidelity ecological model. Animal simulation, pollination, nutrient cycling, advanced weather, production art and real-device testing remain future work.
 ## Requirements
 
 - Godot 4.3 or newer
