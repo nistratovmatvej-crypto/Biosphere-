@@ -57,6 +57,7 @@ func _ready() -> void:
 	_create_water()
 	_create_vegetation_system()
 	get_node("Vegetation").population_changed.connect(_on_population_changed)
+	_on_population_changed(get_node("Vegetation").plants.size(),get_node("Vegetation").summary().species)
 	_create_rocks()
 	_create_camera()
 	_create_hud()
@@ -375,6 +376,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				if old.distance_to(event.position) > 12.0:
 					_touch_dragged[event.index] = true
 				_camera_pivot += Vector3(-event.relative.x,0,-event.relative.y)*0.035
+				_camera_pivot.x = clampf(_camera_pivot.x,-world_size*0.58,world_size*0.58)
+				_camera_pivot.z = clampf(_camera_pivot.z,-world_size*0.58,world_size*0.58)
 				_update_camera()
 			elif _touches.size() >= 2:
 				var pts: Array = _touches.values()
@@ -624,7 +627,11 @@ func _create_editor() -> void:
 
 func _on_population_changed(total: int, counts: Dictionary) -> void:
 	if is_instance_valid(_population_label):
-		_population_label.text = "Plants · %d  |  Species · %d" % [total,counts.size()]
+		var present_species := 0
+		for amount in counts.values():
+			if int(amount) > 0:
+				present_species += 1
+		_population_label.text = "Plants · %d  |  Species · %d" % [total,present_species]
 
 func _inspect_at_screen(screen_pos: Vector2) -> void:
 	var origin := _camera.project_ray_origin(screen_pos)
