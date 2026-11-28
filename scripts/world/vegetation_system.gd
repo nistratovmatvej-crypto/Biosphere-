@@ -417,10 +417,13 @@ func load_data(data: Dictionary) -> bool:
  var expected: int = (world.grid_resolution+1)*(world.grid_resolution+1)
  if not data.has("plants") or not data.has("moisture") or not data.has("fertility"):
   return false
- if typeof(data.plants) != TYPE_ARRAY or data.plants.size() > MAX_POPULATION or data.moisture.size() != expected or data.fertility.size() != expected:
+ if typeof(data.plants) != TYPE_ARRAY or typeof(data.moisture) != TYPE_ARRAY or typeof(data.fertility) != TYPE_ARRAY:
+  return false
+ if data.plants.size() > MAX_POPULATION or data.moisture.size() != expected or data.fertility.size() != expected:
   return false
  var candidate_plants: Array[Dictionary] = []
  var max_id := 0
+ var seen_ids := {}
  for item in data.plants:
   if typeof(item) != TYPE_DICTIONARY:
    return false
@@ -436,26 +439,29 @@ func load_data(data: Dictionary) -> bool:
     return false
   if absf(float(item.x)) > world.world_size*0.5 or absf(float(item.z)) > world.world_size*0.5:
    return false
+  if not is_finite(float(item.health)) or not is_finite(float(item.size)) or not is_finite(float(item.energy)) or not is_finite(float(item.stress)):
+   return false
   if float(item.health) < 0.0 or float(item.health) > 1.0 or float(item.size) < 0.0 or float(item.size) > 1.0:
    return false
   if float(item.age_days) < 0.0 or float(item.energy) < 0.0 or float(item.energy) > 1.0 or float(item.stress) < 0.0 or float(item.stress) > 1.0:
    return false
   if not ["Seedling","Young","Mature","Declining"].has(String(item.stage)):
    return false
-  if int(item.id) <= 0 or not is_finite(float(item.x)) or not is_finite(float(item.z)) or not is_finite(float(item.age_days)):
+  if int(item.id) <= 0 or seen_ids.has(int(item.id)) or not is_finite(float(item.x)) or not is_finite(float(item.z)) or not is_finite(float(item.age_days)):
    return false
+  seen_ids[int(item.id)] = true
   if not item.has("seed_cooldown"):
    item["seed_cooldown"] = 0.0
   candidate_plants.append(item.duplicate(true))
   max_id = maxi(max_id,int(item.id))
+ for value in data.moisture:
+  if not is_finite(float(value)) or float(value) < 0.0 or float(value) > 1.0:
+   return false
+ for value in data.fertility:
+  if not is_finite(float(value)) or float(value) < 0.0 or float(value) > 1.0:
+   return false
  var candidate_moisture := PackedFloat32Array(data.moisture)
  var candidate_fertility := PackedFloat32Array(data.fertility)
- for value in candidate_moisture:
-  if value < 0.0 or value > 1.0:
-   return false
- for value in candidate_fertility:
-  if value < 0.0 or value > 1.0:
-   return false
  for child in get_children():
   child.queue_free()
  plants.clear()
