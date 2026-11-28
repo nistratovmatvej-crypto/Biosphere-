@@ -661,7 +661,7 @@ func _update_editor_label() -> void:
 		_editor_label.text="%s · %s · Radius %.1f · Strength %.1f" % ["EDIT" if _edit_mode else "VIEW",_tool,_brush_radius,_brush_strength]
 
 func save_world() -> void:
-	var data := {"format_version":2,"size":world_size,"resolution":grid_resolution,"seed":world_seed,"heights":Array(heights),"biomes":Array(biomes),"water":Array(water),"vegetation":get_node("Vegetation").serialize(),"clock":SimulationClock.serialize()}
+	var data := {"format_version":3,"size":world_size,"resolution":grid_resolution,"seed":world_seed,"heights":Array(heights),"biomes":Array(biomes),"water":Array(water),"vegetation":get_node("Vegetation").serialize(),"clock":SimulationClock.serialize()}
 	var temporary_path := SAVE_PATH + ".tmp"
 	var file := FileAccess.open(temporary_path,FileAccess.WRITE)
 	if file == null:
@@ -705,7 +705,7 @@ func load_world() -> void:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		_editor_label.text = "Load failed · invalid save format"
 		return
-	if int(parsed.get("format_version",1)) > 2 or int(parsed.get("resolution",-1)) != grid_resolution or not is_equal_approx(float(parsed.get("size",-1)),world_size):
+	if int(parsed.get("format_version",1)) > 3 or int(parsed.get("resolution",-1)) != grid_resolution or not is_equal_approx(float(parsed.get("size",-1)),world_size):
 		_editor_label.text = "Load failed · incompatible world dimensions"
 		return
 	if not parsed.has("heights") or not parsed.has("biomes") or not parsed.has("water"):
