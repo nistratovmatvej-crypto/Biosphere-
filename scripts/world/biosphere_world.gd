@@ -711,6 +711,9 @@ func load_world() -> void:
 	if not parsed.has("heights") or not parsed.has("biomes") or not parsed.has("water"):
 		_editor_label.text = "Load failed · incomplete world data"
 		return
+	if typeof(parsed.heights) != TYPE_ARRAY or typeof(parsed.biomes) != TYPE_ARRAY or typeof(parsed.water) != TYPE_ARRAY:
+		_editor_label.text = "Load failed · invalid world arrays"
+		return
 	if parsed.heights.size() != heights.size() or parsed.biomes.size() != biomes.size() or parsed.water.size() != water.size():
 		_editor_label.text = "Load failed · damaged world arrays"
 		return
@@ -723,13 +726,13 @@ func load_world() -> void:
 			_editor_label.text = "Load failed · invalid biome values"
 			return
 	for value in parsed.water:
-		if float(value) < 0.0 or float(value) > 2.0:
+		if not is_finite(float(value)) or float(value) < 0.0 or float(value) > 2.0:
 			_editor_label.text = "Load failed · invalid water values"
 			return
-	if parsed.has("clock") and not SimulationClock.can_restore(parsed.clock):
+	if parsed.has("clock") and (typeof(parsed.clock) != TYPE_DICTIONARY or not SimulationClock.can_restore(parsed.clock)):
 		_editor_label.text = "Load failed · invalid simulation clock"
 		return
-	if parsed.has("vegetation") and not get_node("Vegetation").load_data(parsed.vegetation):
+	if parsed.has("vegetation") and (typeof(parsed.vegetation) != TYPE_DICTIONARY or not get_node("Vegetation").load_data(parsed.vegetation)):
 		_editor_label.text = "Load failed · invalid vegetation data"
 		return
 	heights = PackedFloat32Array(parsed.heights)
