@@ -45,6 +45,6 @@ The current implemented foundation includes:
 - Versioned local JSON persistence for terrain, biome, water and validated vegetation state.
 - Orthographic camera pan/orbit/zoom with bounded camera travel; touch tap edits or inspects, single-finger drag pans, pinch zooms, and two-finger gestures rotate without accidental edits.
 - Simulation clock with pause/speed.
-- Headless smoke/regression test covering world generation, editing, water, undo/redo, persistence, and clock.
+- Renderer-backed automated smoke/regression tests covering world generation, collision, editing, water, undo/redo, vegetation, persistence, and clock.
 
 Phase 3 now includes a dedicated `VegetationSystem` with 12 species, per-individual state, four life stages, growth and mortality, seed dispersal, habitat suitability, seasonal growth changes, soil moisture/fertility feedback, live population statistics, individual inspection and validated save serialization. Species have distinct procedural meshes (broadleaf, conifer, fern, grass, flower and moss forms). Terrain height edits update plant transforms through bilinear height sampling. The terrain uses a biome-tinted procedural shader; water uses a subtle animated shader. These are original procedural visuals, not Terra Nil assets or a claim of matching its hand-painted production art. Animal simulation, pollination, detailed nutrient cycles, advanced hydrology and real-device verification remain future work.
