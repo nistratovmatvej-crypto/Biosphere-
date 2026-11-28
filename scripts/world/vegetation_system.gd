@@ -397,6 +397,10 @@ func load_data(data: Dictionary) -> bool:
  for item in data.plants:
   if typeof(item) != TYPE_DICTIONARY:
    return false
+  if not item.has("age_days") and item.has("age"):
+   item["age_days"] = float(item.get("age",0.0))
+   item["seed_cooldown"] = 0.0
+   item["stage"] = String(item.get("stage","Seedling"))
   var species_index := int(item.get("species",-1))
   if species_index < 0 or species_index >= SPECIES.size():
    return false
@@ -411,8 +415,10 @@ func load_data(data: Dictionary) -> bool:
    return false
   if not ["Seedling","Young","Mature","Declining"].has(String(item.stage)):
    return false
-  if int(item.id) <= 0:
+  if int(item.id) <= 0 or not is_finite(float(item.x)) or not is_finite(float(item.z)) or not is_finite(float(item.age_days)):
    return false
+  if not item.has("seed_cooldown"):
+   item["seed_cooldown"] = 0.0
   candidate_plants.append(item.duplicate(true))
   max_id = maxi(max_id,int(item.id))
  var candidate_moisture := PackedFloat32Array(data.moisture)
