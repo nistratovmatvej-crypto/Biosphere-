@@ -708,7 +708,7 @@ func load_world() -> void:
 	if int(parsed.get("format_version",1)) > 2 or int(parsed.get("resolution",-1)) != grid_resolution or not is_equal_approx(float(parsed.get("size",-1)),world_size):
 		_editor_label.text = "Load failed · incompatible world dimensions"
 		return
-	if not parsed.has("heights") or not parsed.has("biomes") or not parsed.has("water") or not parsed.has("vegetation"):
+	if not parsed.has("heights") or not parsed.has("biomes") or not parsed.has("water"):
 		_editor_label.text = "Load failed · incomplete world data"
 		return
 	if parsed.heights.size() != heights.size() or parsed.biomes.size() != biomes.size() or parsed.water.size() != water.size():
@@ -726,7 +726,7 @@ func load_world() -> void:
 		if float(value) < 0.0 or float(value) > 2.0:
 			_editor_label.text = "Load failed · invalid water values"
 			return
-	if not get_node("Vegetation").load_data(parsed.vegetation):
+	if parsed.has("vegetation") and not get_node("Vegetation").load_data(parsed.vegetation):
 		_editor_label.text = "Load failed · invalid vegetation data"
 		return
 	heights = PackedFloat32Array(parsed.heights)
