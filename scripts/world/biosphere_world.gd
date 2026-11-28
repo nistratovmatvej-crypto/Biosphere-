@@ -145,12 +145,25 @@ float hash21(vec2 p) {
  p += dot(p, p + 45.32);
  return fract(p.x * p.y);
 }
+float noise2(vec2 p) {
+ vec2 i = floor(p), f = fract(p);
+ f = f*f*(3.0-2.0*f);
+ return mix(mix(hash21(i),hash21(i+vec2(1,0)),f.x),
+            mix(hash21(i+vec2(0,1)),hash21(i+vec2(1,1)),f.x),f.y);
+}
 void fragment() {
  vec3 base = COLOR.rgb;
- float grain = hash21(floor(world_position.xz * 5.0)) * 0.055;
- float broad = sin(world_position.x * 0.42 + cos(world_position.y * 0.6)) * 0.018;
- ALBEDO = clamp(base * (0.94 + grain + broad), vec3(0.0), vec3(1.0));
- ROUGHNESS = 0.96;
+ vec2 p = world_position.xz;
+ float macro = noise2(p*0.19);
+ float grain = noise2(p*5.8);
+ float fleck = noise2(p*17.0);
+ float mottling = (macro-0.5)*0.13 + (grain-0.5)*0.095 + (fleck-0.5)*0.035;
+ float soft_strata = sin(p.x*0.34 + sin(p.y*0.21)*1.8)*0.018;
+ vec3 earth = base * (1.0 + mottling + soft_strata);
+ earth = mix(earth, earth*vec3(0.82,0.91,0.73), smoothstep(0.72,0.96,grain)*0.12);
+ ALBEDO = clamp(earth,vec3(0.0),vec3(1.0));
+ ROUGHNESS = 0.98;
+ SPECULAR = 0.12;
 }
 """
 	var terrain_material := ShaderMaterial.new()
@@ -250,13 +263,20 @@ void vertex() {
 	VERTEX.y += sin(VERTEX.x * 0.42 + TIME * 0.7) * 0.012 + cos(VERTEX.z * 0.35 - TIME * 0.5) * 0.010;
 }
 void fragment() {
-	float ripple = sin(water_position.x * 2.6 + TIME * 0.42) * cos(water_position.z * 3.1 - TIME * 0.34);
-	float glint = smoothstep(0.72,0.98,ripple);
-	ALBEDO = mix(vec3(0.12,0.32,0.34),vec3(0.31,0.55,0.53),glint);
-	ALPHA = 0.88;
-	ROUGHNESS = 0.20;
-	METALLIC = 0.04;
-	SPECULAR = 0.62;
+	vec2 p = water_position.xz;
+	float long_wave = sin(p.x*0.42 + p.y*0.26 + TIME*0.32);
+	float cross_wave = cos(p.y*0.62 - p.x*0.18 - TIME*0.24);
+	float ripple = long_wave*0.55 + cross_wave*0.45;
+	float fine_ripple = sin(p.x*3.8 + p.y*2.7 + TIME*0.7)*0.035;
+	float glint = smoothstep(0.72,0.96,ripple+fine_ripple);
+	float depth = 0.5 + 0.5*sin(p.x*0.11 + p.y*0.09);
+	vec3 shallow = vec3(0.39,0.62,0.55);
+	vec3 deep = vec3(0.12,0.31,0.34);
+	ALBEDO = mix(shallow,deep,0.48+depth*0.22) + vec3(0.20,0.25,0.20)*glint;
+	ALPHA = 0.94;
+	ROUGHNESS = 0.24;
+	METALLIC = 0.02;
+	SPECULAR = 0.48;
 }
 """
 	var water_shader_material := ShaderMaterial.new()
@@ -278,10 +298,13 @@ func _create_rocks() -> void:
 	var rock_mesh := SphereMesh.new()
 	rock_mesh.radius = 0.7
 	rock_mesh.height = 1.1
-	rock_mesh.radial_segments = 7
-	rock_mesh.rings = 4
+	rock_mesh.radial_segments = 9
+	rock_mesh.rings = 5
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.43,0.46,0.43)
+	mat.albedo_color = Color(0.57,0.57,0.49)
+	mat.roughness = 0.98
+	mat.metallic = 0.0
+	mat.vertex_color_use_as_albedo = true
 	for i in rock_count:
 		var x := rng.randf_range(-world_size*0.47,world_size*0.47)
 		var z := rng.randf_range(-world_size*0.47,world_size*0.47)
@@ -291,7 +314,10 @@ func _create_rocks() -> void:
 		rock.material_override = mat
 		rock.position = Vector3(x,_generated_height(x,z)+0.18,z)
 		rock.rotation = Vector3(rng.randf_range(-0.3,0.3),rng.randf_range(0.0,TAU),rng.randf_range(-0.3,0.3))
-		rock.scale = Vector3(rng.randf_range(0.65,1.5),rng.randf_range(0.55,1.0),rng.randf_range(0.7,1.35))
+		rock.scale = Vector3(rng.randf_range(0.65,1.5),rng.randf_range(0.48,0.88),rng.randf_range(0.7,1.35))
+		rock.position.y -= 0.10
+		var rock_tint := Color(0.49,0.51,0.46).lerp(Color(0.70,0.66,0.55),rng.randf()*0.55)
+		mat.albedo_color = rock_tint
 		add_child(rock)
 
 func _create_camera() -> void:
