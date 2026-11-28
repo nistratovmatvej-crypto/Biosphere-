@@ -36,6 +36,7 @@ var _touches: Dictionary = {}
 var _touch_starts: Dictionary = {}
 var _touch_dragged: Dictionary = {}
 var _pinch_distance := 0.0
+var _touch_midpoint := Vector2.ZERO
 var _clock_label: Label
 var _status_label: Label
 var _editor_label: Label
@@ -171,6 +172,16 @@ func _rebuild_terrain() -> void:
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
 	_terrain_body.add_child(cs)
+	_sync_decoration_heights()
+
+func _sync_decoration_heights() -> void:
+	var half := world_size * 0.5
+	for node in get_children():
+		if node.name != "Tree" and node.name != "Stone":
+			continue
+		var gx := clampi(roundi((node.position.x + half) / world_size * grid_resolution), 0, grid_resolution)
+		var gz := clampi(roundi((node.position.z + half) / world_size * grid_resolution), 0, grid_resolution)
+		node.position.y = heights[_index(gx,gz)] + (0.18 if node.name == "Stone" else 0.0)
 
 func _vertex(x: int, z: int) -> Vector3:
 	var half := world_size * 0.5
@@ -264,6 +275,7 @@ func _create_camera() -> void:
 	_update_camera()
 
 func _update_camera() -> void:
+	_camera.size = world_size * 0.55 * (_camera_distance / 39.0)
 	var horizontal := cos(_camera_pitch) * _camera_distance
 	var offset := Vector3(sin(_camera_yaw)*horizontal,sin(_camera_pitch)*_camera_distance,cos(_camera_yaw)*horizontal)
 	_camera.global_position = _camera_pivot + offset
@@ -326,9 +338,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif _touches.size() >= 2:
 				var pts: Array = _touches.values()
 				var dist: float = pts[0].distance_to(pts[1])
+				var midpoint: Vector2 = (pts[0] + pts[1]) * 0.5
 				if _pinch_distance > 0:
 					_camera_distance = clampf(_camera_distance-(dist-_pinch_distance)*0.035,12.0,90.0)
+					var mid_delta: Vector2 = midpoint - _touch_midpoint
+					_camera_yaw -= mid_delta.x * 0.004
+					_camera_pitch = clampf(_camera_pitch - mid_delta.y * 0.003, deg_to_rad(24), deg_to_rad(72))
 				_pinch_distance = dist
+				_touch_midpoint = midpoint
 				_update_camera()
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
@@ -471,8 +488,8 @@ func _create_editor() -> void:
 	var panel:=PanelContainer.new()
 	panel.name="WorldEditor"
 	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	panel.position=Vector2(-12,-260)
-	panel.custom_minimum_size=Vector2(270,245)
+	panel.position=Vector2(-12,-332)
+	panel.custom_minimum_size=Vector2(300,320)
 	hud.add_child(panel)
 	var v:=VBoxContainer.new()
 	v.add_theme_constant_override("separation",5)
@@ -489,7 +506,8 @@ func _create_editor() -> void:
 		btn.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		btn.pressed.connect(_select_tool.bind(t))
 		tool_grid.add_child(btn)
-	var biome_row:=HBoxContainer.new()
+	var biome_row:=GridContainer.new()
+	biome_row.columns=2
 	v.add_child(biome_row)
 	for i in BIOME_NAMES.size():
 		var b:=Button.new()
@@ -497,6 +515,9 @@ func _create_editor() -> void:
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		b.pressed.connect(_select_biome.bind(i))
 		biome_row.add_child(b)
+	var radius_label:=Label.new()
+	radius_label.text="Brush radius"
+	v.add_child(radius_label)
 	_brush_slider=HSlider.new()
 	_brush_slider.min_value=1
 	_brush_slider.max_value=10
@@ -504,6 +525,9 @@ func _create_editor() -> void:
 	_brush_slider.value=_brush_radius
 	_brush_slider.value_changed.connect(func(val): _brush_radius=val; _update_editor_label())
 	v.add_child(_brush_slider)
+	var strength_label:=Label.new()
+	strength_label.text="Brush strength"
+	v.add_child(strength_label)
 	_strength_slider=HSlider.new()
 	_strength_slider.min_value=0.1
 	_strength_slider.max_value=2.0
@@ -532,7 +556,7 @@ func _select_biome(idx:int) -> void:
 
 func _update_editor_label() -> void:
 	if _editor_label:
-		_editor_label.text="Tool: %s · Biome: %s · Brush %.1f · Strength %.1f" % [_tool,BIOME_NAMES[_active_biome],_brush_radius,_brush_strength]
+		_editor_label.text="%s · %s · Radius %.1f · Strength %.1f" % ["EDIT" if _edit_mode else "VIEW",_tool,_brush_radius,_brush_strength]
 
 func save_world() -> void:
 	var data={"size":world_size,"resolution":grid_resolution,"seed":world_seed,"heights":Array(heights),"biomes":Array(biomes),"water":Array(water)}
