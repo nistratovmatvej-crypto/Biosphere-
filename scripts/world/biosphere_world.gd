@@ -339,9 +339,12 @@ func _screen_to_world_ground(pos: Vector2) -> Vector3:
 	return hit.position
 
 func _apply_tool(screen_pos: Vector2) -> void:
-	var point := _screen_to_world_ground(screen_pos)
+	_apply_tool_at_world(_screen_to_world_ground(screen_pos))
+
+func _apply_tool_at_world(point: Vector3) -> void:
 	var half := world_size*0.5
-	if point == Vector3.ZERO or abs(point.x)>half or abs(point.z)>half: return
+	if point == Vector3.ZERO or abs(point.x)>half or abs(point.z)>half:
+		return
 	var gx := clampi(roundi((point.x+half)/world_size*grid_resolution),0,grid_resolution)
 	var gz := clampi(roundi((point.z+half)/world_size*grid_resolution),0,grid_resolution)
 	var step := world_size/grid_resolution
@@ -353,7 +356,8 @@ func _apply_tool(screen_pos: Vector2) -> void:
 			var dx := (x-gx)*step
 			var dz := (z-gz)*step
 			var dist := Vector2(dx,dz).length()
-			if dist>_brush_radius: continue
+			if dist>_brush_radius:
+				continue
 			var falloff := 1.0-dist/_brush_radius
 			match _tool:
 				"Raise": heights[idx] += _brush_strength*falloff
@@ -363,19 +367,19 @@ func _apply_tool(screen_pos: Vector2) -> void:
 					heights[idx] = lerpf(heights[idx],avg,_brush_strength*falloff)
 				"Flatten":
 					heights[idx] = lerpf(heights[idx],heights[_index(gx,gz)],_brush_strength*falloff)
-				"Biome":
-					biomes[idx] = _active_biome
-				"Water":
-					water[idx] = minf(2.0,water[idx]+_brush_strength*falloff)
-				"Erase Water":
-					water[idx] = maxf(0.0,water[idx]-_brush_strength*falloff)
+				"Biome": biomes[idx] = _active_biome
+				"Water": water[idx] = minf(2.0,water[idx]+_brush_strength*falloff)
+				"Erase Water": water[idx] = maxf(0.0,water[idx]-_brush_strength*falloff)
 			changed = true
 	if changed:
 		_undo_stack.append(before)
-		if _undo_stack.size() > HISTORY_LIMIT: _undo_stack.pop_front()
+		if _undo_stack.size() > HISTORY_LIMIT:
+			_undo_stack.pop_front()
 		_redo_stack.clear()
-		if _tool=="Raise" or _tool=="Lower" or _tool=="Smooth" or _tool=="Flatten": _rebuild_terrain()
-		if _tool=="Water" or _tool=="Erase Water": _rebuild_water()
+		if _tool=="Raise" or _tool=="Lower" or _tool=="Smooth" or _tool=="Flatten":
+			_rebuild_terrain()
+		if _tool=="Water" or _tool=="Erase Water":
+			_rebuild_water()
 		_update_editor_label()
 
 func _neighbor_average(x:int,z:int)->float:
