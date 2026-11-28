@@ -61,7 +61,18 @@ func _run() -> void:
 		return
 	if not _check(world._water_material is ShaderMaterial, "Water uses the authored depth-aware material"):
 		return
-	print("BIOSPHERE tests: initial world and diorama props OK (%d mesh instances)" % mesh_count)
+	for texture_path in [
+		"res://assets/terrain/ground_atlas.svg",
+		"res://assets/environment/stone_atlas.svg",
+		"res://assets/environment/bark_atlas.svg",
+		"res://assets/environment/water_atlas.svg",
+		"res://assets/plants/foliage_atlas.svg"
+	]:
+		if not _check(ResourceLoader.exists(texture_path), "Original material texture is present: " + texture_path):
+			return
+	if not _check(world._terrain_mesh_instance.material_override is ShaderMaterial, "Terrain uses its authored material shader"):
+		return
+	print("BIOSPHERE tests: texture atlases, world materials and diorama props OK (%d mesh instances)" % mesh_count)
 	var vegetation := world.get_node("Vegetation")
 	if not _check(vegetation.plants.size() >= 100, "Vegetation population seeded"):
 		return
