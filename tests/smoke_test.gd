@@ -125,14 +125,18 @@ func _run() -> void:
 	world.undo_edit()
 	if not _check(is_equal_approx(world.heights[center],initial_height+0.5), "Undo restores lowered terrain"):
 		return
+	var neighbor_cell: int = world._index(world.grid_resolution/2+1,world.grid_resolution/2)
+	var neighbor_before_smooth: float = world.heights[neighbor_cell]
 	world._tool = "Smooth"
 	world._apply_tool_at_world(Vector3.ZERO)
-	if not _check(world.heights.size() == world._terrain_mesh_instance.mesh.get_surface_count() * 0 + world.heights.size(), "Smooth brush keeps terrain grid valid"):
+	if not _check(not is_equal_approx(world.heights[neighbor_cell],neighbor_before_smooth), "Smooth brush blends neighboring height samples"):
 		return
 	world.undo_edit()
+	var neighbor_before_flatten: float = world.heights[neighbor_cell]
+	var center_before_flatten: float = world.heights[center]
 	world._tool = "Flatten"
 	world._apply_tool_at_world(Vector3.ZERO)
-	if not _check(world.heights.size() == (world.grid_resolution+1)*(world.grid_resolution+1), "Flatten brush preserves heightfield dimensions"):
+	if not _check(absf(world.heights[neighbor_cell]-center_before_flatten) <= absf(neighbor_before_flatten-center_before_flatten), "Flatten brush moves neighboring terrain toward the target height"):
 		return
 	world.undo_edit()
 	var original_biome: int = world.biomes[center]
