@@ -221,7 +221,7 @@ func _spawn(species_index: int, x: float, z: float, age_days: float = 0.0) -> in
  var plant := {
   "id":id,"species":species_index,"x":x,"z":z,"age_days":age_days,
   "size":0.08 + maturity*0.72,"health":clampf(0.45+float(environment.fitness)*0.45,0.0,1.0),
-  "energy":0.52,"stress":0.0,"stage":"Seedling","seed_cooldown":rng.randf_range(2.0,8.0)
+  "energy":0.52,"stress":0.0,"stage":"Seedling","seed_cooldown":rng.randf_range(2.0,8.0),"visual_scale":rng.randf_range(0.88,1.12),"yaw":rng.randf_range(0.0,TAU)
  }
  plant.stage = _stage(plant)
  plants.append(plant)
@@ -235,6 +235,7 @@ func _create_visual(plant: Dictionary) -> void:
  visual.mesh = meshes[species.id]
  visual.material_override = materials[species.id]
  visual.position = Vector3(float(plant.x),world._height_at_world(float(plant.x),float(plant.z)),float(plant.z))
+ visual.rotation.y = float(plant.get("yaw",0.0))
  visual.scale = Vector3.ONE * _visual_scale(plant,species)
  visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
  add_child(visual)
@@ -242,7 +243,7 @@ func _create_visual(plant: Dictionary) -> void:
 
 func _visual_scale(plant: Dictionary, species: Dictionary) -> float:
  var normalized := clampf(float(plant.size),0.06,1.0)
- return normalized * float(species.height) * 0.42
+ return normalized * float(species.height) * 0.42 * float(plant.get("visual_scale",1.0))
 
 func _seed_population() -> void:
  var attempts := 0
@@ -452,6 +453,10 @@ func load_data(data: Dictionary) -> bool:
   seen_ids[int(item.id)] = true
   if not item.has("seed_cooldown"):
    item["seed_cooldown"] = 0.0
+  if not item.has("visual_scale"):
+   item["visual_scale"] = 1.0
+  if not item.has("yaw"):
+   item["yaw"] = 0.0
   candidate_plants.append(item.duplicate(true))
   max_id = maxi(max_id,int(item.id))
  for value in data.moisture:
