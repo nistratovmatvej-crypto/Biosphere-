@@ -20,7 +20,7 @@ func _run() -> void:
 	root.add_child(world)
 	await process_frame
 
-	for path in ["IsometricCamera","SculptedTerrain","TerrainCollision","WaterBodies","HUD","HUD/WorldEditor"]:
+	for path in ["IsometricCamera","SculptedTerrain","TerrainCollision","WaterBodies","Vegetation","HUD","HUD/WorldEditor"]:
 		if not _check(world.get_node_or_null(path) != null, "Missing node: " + path):
 			return
 	if not _check(world.heights.size() == (world.grid_resolution+1)*(world.grid_resolution+1), "Height data grid dimensions"):
@@ -40,6 +40,25 @@ func _run() -> void:
 	if not _check(mesh_count >= 200, "Procedural world has expected mesh content"):
 		return
 	print("BIOSPHERE tests: initial world OK (%d mesh instances)" % mesh_count)
+	var vegetation := world.get_node("Vegetation")
+	if not _check(vegetation.plants.size() >= 100, "Vegetation population seeded"):
+		return
+	if not _check(vegetation.SPECIES.size() >= 8, "Species catalog has diverse plants"):
+		return
+	var summary: Dictionary = vegetation.summary()
+	if not _check(summary.total == vegetation.plants.size() and summary.species.size() >= 8, "Vegetation population summary"):
+		return
+	var plant_info: Dictionary = vegetation.inspect(vegetation.plants[0].x, vegetation.plants[0].z, 1.0)
+	if not _check(not plant_info.is_empty() and plant_info.has("environment"), "Individual plant inspection returns life and environmental data"):
+		return
+	var vegetation_snapshot: Dictionary = vegetation.serialize()
+	if not _check(vegetation_snapshot.plants.size() == vegetation.plants.size() and vegetation_snapshot.moisture.size() == world.heights.size(), "Vegetation state serializes plants and soil arrays"):
+		return
+	var before_population: int = vegetation.plants.size()
+	vegetation._tick()
+	if not _check(vegetation.plants.size() > 0 and vegetation.plants.size() <= vegetation.MAX_POPULATION, "Vegetation simulation tick maintains bounded living population"):
+		return
+	print("BIOSPHERE tests: species catalog, plant inspection, soil data, growth tick OK")
 	var initial_camera_size: float = world._camera.size
 	world._camera_distance = 25.0
 	world._update_camera()
