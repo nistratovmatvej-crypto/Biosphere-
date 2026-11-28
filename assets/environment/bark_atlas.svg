@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="512" viewBox="0 0 256 512">
+<rect width="256" height="512" fill="#b7a181"/>
+<path d="M12 0q-8 70 5 132t-3 124 6 128-7 128M42 0q8 80-2 145t7 135-4 120 3 112M76 0q-10 66 3 132t-5 135 6 120-4 125M113 0q7 74-4 148t5 122-4 128 2 114M151 0q-8 60 5 130t-2 132 5 122-3 128M190 0q8 75-4 144t5 124-4 132 3 112M231 0q-9 68 4 137t-4 132 5 120-3 123" fill="none" stroke="#70543b" stroke-width="5" opacity=".45"/>
+<path d="M25 0q5 72-2 135t4 128M93 0q-4 80 3 145t-3 130M174 0q-3 76 4 145t-3 125M215 0q4 74-3 145t4 128" fill="none" stroke="#e1cba5" stroke-width="4" opacity=".55"/>
+<g fill="#5d4a37" opacity=".3"><path d="M55 70l12 8-10 24-9-5zM136 240l12 8-7 23-13-6zM203 380l9 6-8 25-9-7z"/></g>
+</svg>
