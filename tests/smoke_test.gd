@@ -1,5 +1,5 @@
 extends SceneTree
-## Regression tests for BIOSPHERE phases 1 and 2.
+## Regression tests for BIOSPHERE phases 1, 2 and 3.
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -29,6 +29,12 @@ func _run() -> void:
 		return
 	if not _check(world.water.size() == world.heights.size(), "Water array aligns with height data"):
 		return
+	var seeded_water := 0
+	for amount in world.water:
+		if amount > 0.01:
+			seeded_water += 1
+	if not _check(seeded_water > 0, "Generated world includes a natural starting lake"):
+		return
 	if not _check(world._terrain_mesh_instance.mesh != null, "Terrain mesh generated"):
 		return
 	if not _check(world._terrain_body.get_child_count() > 0, "Terrain collision created"):
@@ -43,8 +49,11 @@ func _run() -> void:
 	var vegetation := world.get_node("Vegetation")
 	if not _check(vegetation.plants.size() >= 100, "Vegetation population seeded"):
 		return
-	if not _check(vegetation.SPECIES.size() >= 8, "Species catalog has diverse plants"):
+	if not _check(vegetation.SPECIES.size() >= 12, "Species catalog has diverse plants"):
 		return
+	for species in vegetation.SPECIES:
+		if not _check(vegetation.meshes.has(species.id) and vegetation.meshes[species.id] != null, "Species has a generated render mesh: " + species.id):
+			return
 	var summary: Dictionary = vegetation.summary()
 	if not _check(summary.total == vegetation.plants.size() and summary.species.size() >= 8, "Vegetation population summary"):
 		return
@@ -55,8 +64,20 @@ func _run() -> void:
 	if not _check(vegetation_snapshot.plants.size() == vegetation.plants.size() and vegetation_snapshot.moisture.size() == world.heights.size(), "Vegetation state serializes plants and soil arrays"):
 		return
 	var before_population: int = vegetation.plants.size()
-	vegetation._tick()
+	vegetation.simulate_step()
 	if not _check(vegetation.plants.size() > 0 and vegetation.plants.size() <= vegetation.MAX_POPULATION, "Vegetation simulation tick maintains bounded living population"):
+		return
+	if not _check(vegetation.summary().stages.size() == 4, "Vegetation lifecycle stage statistics exist"):
+		return
+	var saved_vegetation: Dictionary = vegetation.serialize()
+	var corrupted_vegetation: Dictionary = saved_vegetation.duplicate(true)
+	corrupted_vegetation.moisture = [0.1]
+	if not _check(not vegetation.load_data(corrupted_vegetation), "Invalid vegetation save is rejected without replacing live state"):
+		return
+	var first_plant: Dictionary = vegetation.plants[0]
+	vegetation.sync_terrain_heights()
+	var first_visual: MeshInstance3D = vegetation.visuals[first_plant.id]
+	if not _check(is_equal_approx(first_visual.position.y,world._height_at_world(first_plant.x,first_plant.z)), "Plant visuals follow edited terrain height"):
 		return
 	print("BIOSPHERE tests: species catalog, plant inspection, soil data, growth tick OK")
 	var initial_camera_size: float = world._camera.size
