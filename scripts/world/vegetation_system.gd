@@ -62,107 +62,163 @@ func _build_species_meshes() -> void:
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 varying vec3 local_world_pos;
-void vertex() {
- local_world_pos = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
-}
+varying vec3 local_normal;
 float hash31(vec3 p) {
  p = fract(p * 0.1031);
  p += dot(p,p.yxz + 33.33);
  return fract((p.x+p.y)*p.z);
 }
+void vertex() {
+ local_world_pos = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
+ local_normal = NORMAL;
+}
 void fragment() {
  vec3 base = COLOR.rgb;
- float broad = sin(local_world_pos.x*0.8 + local_world_pos.z*0.6)*0.025;
- float leaf_mottle = hash31(floor(local_world_pos*vec3(8.0,5.0,8.0)))*0.10;
- float light_patch = smoothstep(0.35,0.95,leaf_mottle);
- ALBEDO = clamp(base*(0.91+broad+leaf_mottle*0.48)+vec3(0.045,0.055,0.025)*light_patch,vec3(0.0),vec3(1.0));
- ROUGHNESS = 0.88;
- SPECULAR = 0.16;
+ float broad = sin(local_world_pos.x*0.72 + local_world_pos.z*0.58)*0.025;
+ float patch = hash31(floor(local_world_pos*vec3(6.0,4.0,6.0)));
+ float fine = hash31(floor(local_world_pos*vec3(19.0,12.0,19.0)));
+ float leaf_mottle = (patch-0.5)*0.18 + (fine-0.5)*0.045;
+ float canopy_light = smoothstep(-0.25,0.85,local_normal.y)*0.075;
+ float pigment = sin(local_world_pos.y*2.4 + local_world_pos.x*0.8)*0.018;
+ ALBEDO = clamp(base*(0.94+broad+leaf_mottle+pigment)+vec3(0.035,0.052,0.022)*canopy_light,vec3(0.0),vec3(1.0));
+ ROUGHNESS = 0.91;
+ SPECULAR = 0.12;
 }
 """
   var material := ShaderMaterial.new()
   material.shader = foliage_shader
   materials[species.id] = material
-  meshes[species.id] = _create_species_mesh(String(species.id),int(species.kind), species.color)
+  meshes[species.id] = _create_species_mesh(String(species.id),int(species.kind),species.color)
 
 func _create_species_mesh(species_id: String, kind: int, color: Color) -> Mesh:
  var surface := SurfaceTool.new()
  surface.begin(Mesh.PRIMITIVE_TRIANGLES)
- match kind:
-  0:
-   if species_id == "birch":
-    _add_cylinder(surface,0.075,0.09,2.1,Color(0.82,0.79,0.68))
-    for branch in range(4):
-     var branch_angle := TAU*float(branch)/4.0
-     _add_stem(surface,Vector3(0,1.35,0),Vector3(cos(branch_angle)*0.52,2.02+float(branch%2)*0.20,sin(branch_angle)*0.52),Color(0.72,0.68,0.56))
-    _add_ellipsoid(surface,Vector3(0,2.25,0),Vector3(0.42,0.78,0.40),color)
-    _add_ellipsoid(surface,Vector3(-0.16,2.62,0.04),Vector3(0.34,0.52,0.32),color.lightened(0.12))
-    _add_ellipsoid(surface,Vector3(0.24,2.50,-0.08),Vector3(0.31,0.48,0.30),color.lightened(0.06))
-   elif species_id == "willow":
-    _add_cylinder(surface,0.12,0.17,1.55,Color(0.32,0.23,0.15))
-    _add_ellipsoid(surface,Vector3(0,1.92,0),Vector3(0.94,0.48,0.86),color)
-    for branch in range(7):
-     var angle := TAU * float(branch) / 7.0
-     _add_blade(surface,angle,1.15,color.darkened(0.04))
-   else:
-    _add_cylinder(surface,0.10,0.16,1.35,Color(0.31,0.22,0.14))
-    for branch in range(5):
-     var branch_angle := TAU*float(branch)/5.0
-     var branch_start := Vector3(cos(branch_angle)*0.05,1.02,sin(branch_angle)*0.05)
-     var branch_end := Vector3(cos(branch_angle)*0.62,1.82+float(branch%2)*0.18,sin(branch_angle)*0.62)
-     _add_stem(surface,branch_start,branch_end,Color(0.34,0.25,0.16))
-    _add_ellipsoid(surface,Vector3(0,1.72,0),Vector3(0.72,0.78,0.69),color.darkened(0.04))
-    _add_ellipsoid(surface,Vector3(-0.38,2.03,0.12),Vector3(0.48,0.56,0.48),color.lightened(0.10))
-    _add_ellipsoid(surface,Vector3(0.34,2.08,-0.16),Vector3(0.52,0.57,0.50),color.lightened(0.04))
-    _add_ellipsoid(surface,Vector3(0.02,2.36,0.10),Vector3(0.40,0.46,0.42),color.lightened(0.13))
-    _add_ellipsoid(surface,Vector3(-0.10,1.60,-0.40),Vector3(0.43,0.48,0.43),color.darkened(0.09))
-  1:
-   _add_cylinder(surface,0.09,0.15,1.25,Color(0.30,0.21,0.14))
-   var layers := 5 if species_id == "spruce" else 4
+ match species_id:
+  "oak":
+   _add_cylinder(surface,0.12,0.19,1.48,Color(0.30,0.21,0.13))
+   for branch in range(8):
+    var a := TAU*float(branch)/8.0
+    _add_stem(surface,Vector3(cos(a)*0.05,1.05,sin(a)*0.05),Vector3(cos(a)*0.76,1.85+float(branch%3)*0.15,sin(a)*0.76),Color(0.34,0.24,0.15))
+   _add_ellipsoid(surface,Vector3(0,1.76,0),Vector3(0.66,0.67,0.65),color.darkened(0.05))
+   _add_ellipsoid(surface,Vector3(-0.42,2.02,0.10),Vector3(0.48,0.55,0.48),color.lightened(0.07))
+   _add_ellipsoid(surface,Vector3(0.40,2.08,-0.16),Vector3(0.51,0.57,0.49),color.lightened(0.04))
+   _add_ellipsoid(surface,Vector3(0.02,2.40,0.10),Vector3(0.43,0.47,0.42),color.lightened(0.13))
+   _add_ellipsoid(surface,Vector3(-0.14,1.63,-0.43),Vector3(0.42,0.46,0.41),color.darkened(0.09))
+   _add_ellipsoid(surface,Vector3(0.44,1.70,0.39),Vector3(0.40,0.47,0.39),color.lightened(0.08))
+   _add_ellipsoid(surface,Vector3(-0.49,1.77,-0.34),Vector3(0.40,0.46,0.39),color.lightened(0.02))
+  "birch":
+   _add_cylinder(surface,0.075,0.09,2.15,Color(0.82,0.79,0.68))
+   for branch in range(5):
+    var a := TAU*float(branch)/5.0
+    _add_stem(surface,Vector3(0,1.38,0),Vector3(cos(a)*0.53,2.02+float(branch%2)*0.18,sin(a)*0.53),Color(0.73,0.69,0.58))
+   for mark in range(7):
+    var y := 0.28+float(mark)*0.23
+    var a := TAU*float(mark%3)/3.0
+    _add_ellipsoid(surface,Vector3(cos(a)*0.083,y,sin(a)*0.083),Vector3(0.018,0.035,0.018),Color(0.29,0.28,0.24))
+   _add_ellipsoid(surface,Vector3(0,2.27,0),Vector3(0.42,0.76,0.40),color)
+   _add_ellipsoid(surface,Vector3(-0.19,2.63,0.05),Vector3(0.34,0.52,0.33),color.lightened(0.12))
+   _add_ellipsoid(surface,Vector3(0.25,2.52,-0.08),Vector3(0.32,0.49,0.31),color.lightened(0.06))
+   _add_ellipsoid(surface,Vector3(-0.34,2.08,-0.12),Vector3(0.31,0.43,0.31),color.darkened(0.04))
+  "willow":
+   _add_cylinder(surface,0.13,0.18,1.62,Color(0.34,0.25,0.16))
+   for branch in range(10):
+    var a := TAU*float(branch)/10.0
+    var root := Vector3(cos(a)*0.06,1.35,sin(a)*0.06)
+    var tip := Vector3(cos(a)*0.90,1.55-float(branch%3)*0.11,sin(a)*0.90)
+    _add_stem(surface,root,tip,Color(0.38,0.28,0.18))
+    for leaf_index in range(6):
+     var t := float(leaf_index+1)/7.0
+     var leaf_root := root.lerp(tip,t)
+     _add_leaf(surface,leaf_root,leaf_root+Vector3(cos(a+0.7)*0.13,-0.20,sin(a+0.7)*0.13),0.045,color.lightened(0.05))
+     _add_leaf(surface,leaf_root,leaf_root+Vector3(cos(a-0.7)*0.12,-0.17,sin(a-0.7)*0.12),0.04,color.darkened(0.04))
+   _add_ellipsoid(surface,Vector3(0,1.83,0),Vector3(0.48,0.38,0.48),color.darkened(0.03))
+  "pine","spruce":
+   _add_cylinder(surface,0.09,0.15,1.55,Color(0.30,0.21,0.14))
+   var layers := 6 if species_id == "spruce" else 5
    for layer in range(layers):
-    var layer_width := (0.72 if species_id == "spruce" else 0.88) - layer * (0.13 if species_id == "spruce" else 0.16)
-    var layer_y := 0.88+layer*0.40
-    _add_cone(surface,layer_width,1.28-layer*0.10,layer_width,color.darkened(layer*0.045),12,layer_y)
-    _add_ellipsoid(surface,Vector3(0,layer_y+0.22,0),Vector3(layer_width*0.58,0.24,layer_width*0.58),color.lightened(0.055))
-  2:
-   for blade in range(9):
-    var angle := TAU * float(blade) / 9.0
-    _add_blade(surface, angle, 0.82 + float(blade % 3) * 0.09, color.lightened(float(blade % 3) * 0.035))
-  3:
-   if species_id == "cattail":
-    for stalk in range(5):
-     var angle := TAU * float(stalk) / 5.0
-     var end := Vector3(cos(angle)*0.22,1.05+float(stalk%2)*0.12,sin(angle)*0.22)
-     _add_stem(surface,Vector3(cos(angle)*0.08,0,sin(angle)*0.08),end,Color(0.31,0.42,0.22))
-     _add_ellipsoid(surface,end+Vector3.UP*0.12,Vector3(0.055,0.19,0.055),Color(0.35,0.22,0.13))
-   elif species_id == "reed":
-    for stalk in range(8):
-     var angle := TAU * float(stalk) / 8.0
-     _add_stem(surface,Vector3(cos(angle)*0.08,0,sin(angle)*0.08),Vector3(cos(angle)*0.15,0.92,sin(angle)*0.15),color)
-   else:
-    for blade in range(11):
-     var angle := TAU * float(blade) / 11.0
-     _add_blade(surface,angle,0.50+float(blade%4)*0.11,color.lightened(float(blade%3)*0.04))
-  4:
-   var flower_count := 10 if species_id == "heather" else 5
-   for stem in range(flower_count):
-    var angle := TAU * float(stem) / float(flower_count)
-    var center := Vector3(cos(angle)*0.12,0,sin(angle)*0.12)
-    var flower_height := 0.32 if species_id == "heather" else 0.46
-    _add_stem(surface,center,Vector3(cos(angle)*0.16,flower_height,sin(angle)*0.16),Color(0.27,0.39,0.20))
-    var flower_size := 0.065 if species_id == "heather" else 0.11
-    _add_ellipsoid(surface,Vector3(cos(angle)*0.16,flower_height+0.01,sin(angle)*0.16),Vector3(flower_size,flower_size,flower_size),color)
-  5:
-   for clump in range(7):
-    var angle := TAU * float(clump) / 7.0
-    _add_ellipsoid(surface, Vector3(cos(angle)*0.13,0.035,sin(angle)*0.13), Vector3(0.22,0.055,0.19), color.lightened(float(clump%3)*0.04))
+    var width := (0.76 if species_id == "spruce" else 0.88)-float(layer)*(0.105 if species_id == "spruce" else 0.15)
+    var y := 0.86+float(layer)*0.40
+    _add_cone(surface,width,1.35-float(layer)*0.08,width,color.darkened(float(layer)*0.045),14,y)
+    _add_ellipsoid(surface,Vector3(0,y+0.18,0),Vector3(width*0.56,0.20,width*0.56),color.lightened(0.045))
+    for branch in range(7):
+     var a := TAU*float(branch)/7.0
+     var start := Vector3(cos(a)*0.10,y-0.12,sin(a)*0.10)
+     var finish := Vector3(cos(a)*width*0.92,y+0.06,sin(a)*width*0.92)
+     _add_stem(surface,start,finish,color.darkened(0.07))
+     _add_leaf(surface,finish,finish+Vector3(cos(a)*0.16,0.10,sin(a)*0.16),0.055,color.lightened(0.04))
+  "fern":
+   for frond in range(10):
+    var a := TAU*float(frond)/10.0
+    var end := Vector3(cos(a)*0.50,0.78+float(frond%3)*0.06,sin(a)*0.50)
+    _add_stem(surface,Vector3(0,0.04,0),end,color.darkened(0.06))
+    for leaflet in range(6):
+     var t := float(leaflet+1)/7.0
+     var center := Vector3(cos(a)*0.50*t,0.10+0.65*t,sin(a)*0.50*t)
+     var side_angle := a+PI*0.5
+     var spread := 0.20*(1.0-t*0.42)
+     _add_leaf(surface,center,center+Vector3(cos(side_angle)*spread,0.035,sin(side_angle)*spread),0.072,color.lightened(float(leaflet%3)*0.035))
+     _add_leaf(surface,center,center-Vector3(cos(side_angle)*spread,0.0,sin(side_angle)*spread),0.072,color.darkened(0.025))
+  "grass":
+   for blade in range(19):
+    var a := TAU*float(blade)/19.0
+    var height := 0.42+float(blade%5)*0.105
+    var start := Vector3(cos(a)*0.08,0.0,sin(a)*0.08)
+    var finish := Vector3(cos(a)*0.31,height,sin(a)*0.31)
+    _add_leaf(surface,start,finish,0.062,color.lightened(float(blade%4)*0.035))
+  "reed":
+   for stalk in range(9):
+    var a := TAU*float(stalk)/9.0
+    var start := Vector3(cos(a)*0.08,0,sin(a)*0.08)
+    var finish := Vector3(cos(a)*0.20,0.98+float(stalk%3)*0.08,sin(a)*0.20)
+    _add_stem(surface,start,finish,color)
+    _add_leaf(surface,finish*0.68,finish*0.68+Vector3(cos(a+0.9)*0.20,0.15,sin(a+0.9)*0.20),0.045,color.lightened(0.07))
+  "cattail":
+   for stalk in range(6):
+    var a := TAU*float(stalk)/6.0
+    var start := Vector3(cos(a)*0.08,0,sin(a)*0.08)
+    var finish := Vector3(cos(a)*0.23,1.12+float(stalk%2)*0.12,sin(a)*0.23)
+    _add_stem(surface,start,finish,Color(0.31,0.42,0.22))
+    _add_leaf(surface,start,finish*0.72+Vector3(cos(a+0.8)*0.14,0.10,sin(a+0.8)*0.14),0.055,color)
+    _add_ellipsoid(surface,finish+Vector3.UP*0.13,Vector3(0.055,0.19,0.055),Color(0.35,0.22,0.13))
+  "flower":
+   for stem in range(8):
+    var a := TAU*float(stem)/8.0
+    var start := Vector3(cos(a)*0.10,0,sin(a)*0.10)
+    var bloom := Vector3(cos(a)*0.17,0.50+float(stem%2)*0.06,sin(a)*0.17)
+    _add_stem(surface,start,bloom,Color(0.27,0.39,0.20))
+    _add_leaf(surface,start,start+Vector3(cos(a+0.9)*0.16,0.13,sin(a+0.9)*0.16),0.055,color.darkened(0.12))
+    for petal in range(6):
+     var pa := TAU*float(petal)/6.0
+     _add_ellipsoid(surface,bloom+Vector3(cos(pa)*0.09,0.0,sin(pa)*0.09),Vector3(0.065,0.045,0.052),color.lightened(float(petal%2)*0.08))
+    _add_ellipsoid(surface,bloom+Vector3.UP*0.025,Vector3(0.052,0.052,0.052),Color(0.91,0.72,0.34))
+  "heather":
+   for stem in range(15):
+    var a := TAU*float(stem)/15.0
+    var start := Vector3(cos(a)*0.12,0,sin(a)*0.12)
+    var bloom := Vector3(cos(a)*0.22,0.30+float(stem%4)*0.055,sin(a)*0.22)
+    _add_stem(surface,start,bloom,Color(0.27,0.39,0.20))
+    for petal in range(4):
+     var pa := TAU*float(petal)/4.0
+     _add_ellipsoid(surface,bloom+Vector3(cos(pa)*0.055,0.0,sin(pa)*0.055),Vector3(0.038,0.045,0.035),color.lightened(0.08))
+  "moss":
+   for clump in range(13):
+    var a := TAU*float(clump)/13.0
+    var radius := 0.10+float(clump%4)*0.035
+    var center := Vector3(cos(a)*0.16,0.045+float(clump%2)*0.018,sin(a)*0.15)
+    _add_ellipsoid(surface,center,Vector3(radius,0.065+float(clump%3)*0.012,radius*0.82),color.lightened(float(clump%4)*0.035))
+    for sprig in range(3):
+     var sa := a+float(sprig)*TAU/3.0
+     var leaf_start := center+Vector3(cos(sa)*radius*0.35,0.045,sin(sa)*radius*0.35)
+     _add_leaf(surface,leaf_start,leaf_start+Vector3(cos(sa)*0.10,0.035,sin(sa)*0.10),0.035,color.lightened(0.07))
+  _:
+   _add_ellipsoid(surface,Vector3.ZERO,Vector3(0.25,0.25,0.25),color)
  surface.generate_normals()
  return surface.commit()
 
 func _add_cylinder(st: SurfaceTool, bottom_radius: float, top_radius: float, height: float, color: Color) -> void:
- for i in range(9):
-  var a := TAU * float(i) / 9.0
-  var b := TAU * float(i+1) / 9.0
+ for i in range(14):
+  var a := TAU*float(i)/14.0
+  var b := TAU*float(i+1)/14.0
   var p0 := Vector3(cos(a)*bottom_radius,0,sin(a)*bottom_radius)
   var p1 := Vector3(cos(b)*bottom_radius,0,sin(b)*bottom_radius)
   var p2 := Vector3(cos(a)*top_radius,height,sin(a)*top_radius)
@@ -177,8 +233,8 @@ func _add_cone(st: SurfaceTool, radius: float, height: float, width: float, colo
   _triangle(st,Vector3(cos(a)*radius,y-height*0.5,sin(a)*radius),Vector3(0,y+height*0.5,0),Vector3(cos(b)*radius,y-height*0.5,sin(b)*radius),color)
 
 func _add_ellipsoid(st: SurfaceTool, center: Vector3, scale: Vector3, color: Color) -> void:
- var latitudes := 6
- var longitudes := 10
+ var latitudes := 9
+ var longitudes := 16
  for lat in range(latitudes):
   for lon in range(longitudes):
    var p0 := _ellipsoid_point(center,scale,lat,lon,latitudes,longitudes)
@@ -199,9 +255,24 @@ func _add_blade(st: SurfaceTool, angle: float, height: float, color: Color) -> v
  var tip := Vector3(cos(angle)*0.30,height,sin(angle)*0.30)
  _triangle(st,base-side,tip,base+side,color)
 
+func _add_leaf(st: SurfaceTool, start: Vector3, finish: Vector3, width: float, color: Color) -> void:
+ var direction := finish-start
+ var side := Vector3(-direction.z,0.0,direction.x).normalized()*width
+ if side.length_squared() < 0.00001:
+  side = Vector3(width,0.0,0.0)
+ var middle := start.lerp(finish,0.52)+Vector3.UP*width*0.42
+ _triangle(st,start,middle+side,finish,color.darkened(0.025))
+ _triangle(st,start,finish,middle-side,color)
+ _triangle(st,finish,middle+side,middle-side,color.lightened(0.035))
+ _triangle(st,middle-side,middle+side,start,color.darkened(0.045))
+
 func _add_stem(st: SurfaceTool, start: Vector3, finish: Vector3, color: Color) -> void:
- var side := Vector3(0.025,0,0)
+ var direction := finish-start
+ var side := Vector3(-direction.z,0.0,direction.x).normalized()*0.018
+ if side.length_squared() < 0.00001:
+  side = Vector3(0.018,0.0,0.0)
  _triangle(st,start-side,finish,start+side,color)
+ _triangle(st,start+side,finish,start-side,color.lightened(0.06))
 
 func _triangle(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, color: Color) -> void:
  st.set_color(color)
