@@ -3,7 +3,7 @@ extends Node3D
 
 @export_range(32.0, 128.0, 8.0) var world_size: float = 56.0
 @export_range(32, 128, 8) var grid_resolution: int = 72
-@export_range(40, 320, 1) var tree_count: int = 190
+@export_range(40, 320, 1) var initial_plant_count: int = 190
 @export_range(0, 200, 1) var rock_count: int = 44
 @export var world_seed: int = 4122026
 
@@ -395,16 +395,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_2: SimulationClock.set_speed(2.0)
 			KEY_3: SimulationClock.set_speed(4.0)
 			KEY_TAB: _edit_mode = not _edit_mode
-
-func _screen_to_world_ground(pos: Vector2) -> Vector3:
-	var origin := _camera.project_ray_origin(pos)
-	var direction := _camera.project_ray_normal(pos)
-	var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * 250.0)
-	query.collide_with_areas = false
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	if hit.is_empty():
-		return Vector3.ZERO
-	return hit.position
 
 func _apply_tool(screen_pos: Vector2) -> void:
 	var origin := _camera.project_ray_origin(screen_pos)
