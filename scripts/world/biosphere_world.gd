@@ -19,7 +19,7 @@ var _biome_noise: FastNoiseLite
 var _terrain_mesh_instance: MeshInstance3D
 var _terrain_body: StaticBody3D
 var _water_root: Node3D
-var _water_material: StandardMaterial3D
+var _water_material: Material
 var _edit_mode := true
 var _tool := "Raise"
 var _active_biome := 0
@@ -233,26 +233,24 @@ func _create_water() -> void:
 	water_shader.code = """
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
-uniform vec4 water_tint : source_color = vec4(0.24, 0.48, 0.52, 0.86);
-uniform float wave_strength = 0.018;
+varying vec3 water_position;
+void vertex() {
+	water_position = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
+	VERTEX.y += sin(VERTEX.x * 0.42 + TIME * 0.7) * 0.012 + cos(VERTEX.z * 0.35 - TIME * 0.5) * 0.010;
+}
 void fragment() {
- vec2 uv = UV;
- float wave_a = sin(uv.x * 34.0 + TIME * 0.42) * cos(uv.y * 27.0 - TIME * 0.31);
- float wave_b = sin((uv.x + uv.y) * 52.0 - TIME * 0.22);
- float shimmer = (wave_a + wave_b) * wave_strength;
- ALBEDO = water_tint.rgb + vec3(shimmer * 0.7, shimmer, shimmer * 1.1);
- ALPHA = water_tint.a;
- ROUGHNESS = 0.22;
- METALLIC = 0.04;
- SPECULAR = 0.62;
+	float ripple = sin(water_position.x * 2.6 + TIME * 0.42) * cos(water_position.z * 3.1 - TIME * 0.34);
+	float glint = smoothstep(0.72,0.98,ripple);
+	ALBEDO = mix(vec3(0.12,0.32,0.34),vec3(0.31,0.55,0.53),glint);
+	ALPHA = 0.88;
+	ROUGHNESS = 0.20;
+	METALLIC = 0.04;
+	SPECULAR = 0.62;
 }
 """
 	var water_shader_material := ShaderMaterial.new()
 	water_shader_material.shader = water_shader
-	_water_material = StandardMaterial3D.new()
-	_water_material.albedo_color = Color(0.20,0.48,0.58,0.82)
-	_water_material.roughness = 0.18
-	_water_material.metallic = 0.08
+	_water_material = water_shader_material
 	_rebuild_water()
 
 
