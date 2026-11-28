@@ -48,13 +48,8 @@ func _run() -> void:
 	var mesh_count := _count_valid_meshes(world)
 	if not _check(mesh_count >= 140, "Procedural world has expected mesh content"):
 		return
-	var stone_count := 0
-	var deadwood_count := 0
-	for child in world.get_children():
-		if child.name == "Stone":
-			stone_count += 1
-		elif child.name == "Deadwood":
-			deadwood_count += 1
+	var stone_count := world.get_tree().get_nodes_in_group("biosphere_stone").size()
+	var deadwood_count := world.get_tree().get_nodes_in_group("biosphere_deadwood").size()
 	if not _check(stone_count == world.rock_count, "Rock scatter uses the configured stone count"):
 		return
 	if not _check(deadwood_count == 14, "Natural deadwood scatter is generated and terrain-linked"):
@@ -68,7 +63,7 @@ func _run() -> void:
 		"res://assets/environment/water_atlas.svg",
 		"res://assets/plants/foliage_atlas.svg"
 	]:
-		if not _check(ResourceLoader.exists(texture_path), "Original material texture is present: " + texture_path):
+		if not _check(FileAccess.file_exists(texture_path), "Original material texture is present: " + texture_path):
 			return
 	if not _check(world._terrain_mesh_instance.material_override is ShaderMaterial, "Terrain uses its authored material shader"):
 		return
