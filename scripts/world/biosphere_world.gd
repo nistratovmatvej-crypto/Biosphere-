@@ -8,7 +8,10 @@ extends Node3D
 @export var world_seed: int = 4122026
 
 const BIOME_NAMES := ["Meadow", "Forest", "Wetland", "Rock", "Dry"]
-const BIOME_COLORS := [Color(0.43,0.56,0.36), Color(0.30,0.46,0.31), Color(0.42,0.53,0.42), Color(0.54,0.54,0.50), Color(0.57,0.49,0.35)]
+const BIOME_COLORS := [
+	Color(0.43,0.58,0.35), Color(0.28,0.43,0.29), Color(0.39,0.53,0.43),
+	Color(0.54,0.54,0.48), Color(0.61,0.52,0.35)
+]
 const SAVE_PATH := "user://biosphere_world.json"
 
 var heights: PackedFloat32Array
@@ -59,6 +62,7 @@ func _ready() -> void:
 	get_node("Vegetation").population_changed.connect(_on_population_changed)
 	_on_population_changed(get_node("Vegetation").plants.size(),get_node("Vegetation").summary().species)
 	_create_rocks()
+	_create_deadwood()
 	_create_camera()
 	_create_hud()
 	_create_editor()
@@ -107,16 +111,32 @@ func _generated_height(x: float, z: float) -> float:
 func _create_environment() -> void:
 	var we := WorldEnvironment.new()
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.30,0.48,0.48)
+	sky_material.sky_horizon_color = Color(0.77,0.82,0.69)
+	sky_material.ground_bottom_color = Color(0.24,0.32,0.25)
+	sky_material.ground_horizon_color = Color(0.66,0.73,0.61)
+	sky_material.sun_angle_max = 18.0
+	sky_material.sun_curve = 0.18
+	sky.sky_material = sky_material
+	env.sky = sky
 	env.background_color = Color(0.63,0.74,0.70)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.72,0.79,0.70)
-	env.ambient_light_energy = 0.78
+	env.ambient_light_color = Color(0.77,0.83,0.72)
+	env.ambient_light_energy = 0.86
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
+	env.glow_enabled = true
+	env.glow_intensity = 0.22
+	env.glow_strength = 0.55
+	env.glow_bloom = 0.06
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.05
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.70,0.78,0.75)
-	env.fog_density = 0.006
+	env.fog_light_color = Color(0.69,0.78,0.68)
+	env.fog_density = 0.0045
+	env.fog_sun_scatter = 0.12
 	we.environment = env
 	add_child(we)
 
@@ -124,8 +144,9 @@ func _create_lighting() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-48,-32,0)
-	sun.light_color = Color(1.0,0.91,0.76)
-	sun.light_energy = 1.25
+	sun.light_color = Color(1.0,0.88,0.70)
+	sun.light_energy = 1.38
+	sun.light_indirect_energy = 0.72
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_max_distance = 90.0
@@ -151,19 +172,34 @@ float noise2(vec2 p) {
  return mix(mix(hash21(i),hash21(i+vec2(1,0)),f.x),
             mix(hash21(i+vec2(0,1)),hash21(i+vec2(1,1)),f.x),f.y);
 }
+float fbm(vec2 p) {
+ float n = 0.0;
+ float a = 0.52;
+ for (int i=0;i<4;i++) {
+  n += noise2(p)*a;
+  p *= 2.03;
+  a *= 0.48;
+ }
+ return n;
+}
 void fragment() {
  vec3 base = COLOR.rgb;
  vec2 p = world_position.xz;
- float macro = noise2(p*0.19);
- float grain = noise2(p*5.8);
- float fleck = noise2(p*17.0);
- float mottling = (macro-0.5)*0.13 + (grain-0.5)*0.095 + (fleck-0.5)*0.035;
- float soft_strata = sin(p.x*0.34 + sin(p.y*0.21)*1.8)*0.018;
- vec3 earth = base * (1.0 + mottling + soft_strata);
- earth = mix(earth, earth*vec3(0.82,0.91,0.73), smoothstep(0.72,0.96,grain)*0.12);
+ float macro = fbm(p*0.16);
+ float soil = noise2(p*1.45);
+ float grain = noise2(p*7.2);
+ float mineral = noise2(p*23.0);
+ float fleck = smoothstep(0.80,0.96,mineral);
+ float mottling = (macro-0.48)*0.23 + (soil-0.5)*0.11 + (grain-0.5)*0.075;
+ float soft_strata = sin(p.x*0.28 + sin(p.y*0.19)*2.2)*0.022;
+ float micro_shade = (noise2(p*13.0)-0.5)*0.045;
+ vec3 earth = base * (1.0 + mottling + soft_strata + micro_shade);
+ earth = mix(earth,base*vec3(1.12,1.02,0.82),smoothstep(0.66,0.94,soil)*0.10);
+ earth = mix(earth,base*vec3(0.82,1.04,0.78),smoothstep(0.65,0.94,grain)*0.08);
+ earth += vec3(0.10,0.105,0.075)*fleck*0.20;
  ALBEDO = clamp(earth,vec3(0.0),vec3(1.0));
- ROUGHNESS = 0.98;
- SPECULAR = 0.12;
+ ROUGHNESS = 0.99;
+ SPECULAR = 0.08;
 }
 """
 	var terrain_material := ShaderMaterial.new()
@@ -234,7 +270,7 @@ func _height_at_world(x: float, z: float) -> float:
 
 func _sync_decoration_heights() -> void:
 	for node in get_children():
-		if node.name == "Stone":
+		if node.name == "Stone" or node.name == "Deadwood":
 			node.position.y = _height_at_world(node.position.x,node.position.z) + 0.18
 	var vegetation := get_node_or_null("Vegetation")
 	if vegetation and vegetation.has_method("sync_terrain_heights"):
@@ -269,11 +305,17 @@ void fragment() {
 	float ripple = long_wave*0.55 + cross_wave*0.45;
 	float fine_ripple = sin(p.x*3.8 + p.y*2.7 + TIME*0.7)*0.035;
 	float glint = smoothstep(0.72,0.96,ripple+fine_ripple);
-	float depth = 0.5 + 0.5*sin(p.x*0.11 + p.y*0.09);
-	vec3 shallow = vec3(0.39,0.62,0.55);
-	vec3 deep = vec3(0.12,0.31,0.34);
-	ALBEDO = mix(shallow,deep,0.48+depth*0.22) + vec3(0.20,0.25,0.20)*glint;
-	ALPHA = 0.94;
+ float depth = clamp(COLOR.r,0.0,1.0);
+ float edge = 1.0-smoothstep(0.035,0.22,depth);
+ float sediment = (sin(p.x*1.4+cos(p.y*0.9))*0.5+0.5)*0.08;
+ vec3 shallow = vec3(0.49,0.68,0.56);
+ vec3 deep = vec3(0.105,0.30,0.32);
+ vec3 water_color = mix(shallow,deep,smoothstep(0.08,0.82,depth));
+ water_color = mix(water_color,vec3(0.78,0.82,0.66),edge*0.28);
+ water_color += vec3(0.13,0.18,0.12)*glint;
+ water_color -= vec3(sediment*0.22,sediment*0.08,0.0);
+ ALBEDO = clamp(water_color,vec3(0.0),vec3(1.0));
+ ALPHA = 0.96;
 	ROUGHNESS = 0.24;
 	METALLIC = 0.02;
 	SPECULAR = 0.48;
@@ -298,27 +340,82 @@ func _create_rocks() -> void:
 	var rock_mesh := SphereMesh.new()
 	rock_mesh.radius = 0.7
 	rock_mesh.height = 1.1
-	rock_mesh.radial_segments = 9
-	rock_mesh.rings = 5
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.57,0.57,0.49)
-	mat.roughness = 0.98
-	mat.metallic = 0.0
-	mat.vertex_color_use_as_albedo = true
-	for i in rock_count:
+	rock_mesh.radial_segments = 14
+	rock_mesh.rings = 8
+	var rock_shader := Shader.new()
+	rock_shader.code = """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+uniform vec4 rock_tint : source_color = vec4(0.58,0.57,0.48,1.0);
+varying vec3 rock_local;
+float hash31(vec3 p) {
+ p = fract(p*0.1031);
+ p += dot(p,p.yzx+33.33);
+ return fract((p.x+p.y)*p.z);
+}
+void vertex() {
+ rock_local = VERTEX;
+ float broad = sin(VERTEX.x*5.0+VERTEX.z*3.0)*cos(VERTEX.y*4.0)*0.018;
+ float chipped = (hash31(floor(VERTEX*vec3(13.0)))-0.5)*0.035;
+ VERTEX += NORMAL*(broad+chipped);
+}
+void fragment() {
+ float mottled = hash31(floor(rock_local*vec3(15.0,11.0,15.0)));
+ float strata = sin(rock_local.y*18.0+rock_local.x*4.0)*0.035;
+ float lichen = smoothstep(0.73,0.93,hash31(floor(rock_local*24.0)));
+ vec3 stone = rock_tint.rgb*(0.88+mottled*0.16+strata);
+ stone = mix(stone,stone*vec3(0.78,1.08,0.76),lichen*0.16);
+ ALBEDO = clamp(stone,vec3(0.0),vec3(1.0));
+ ROUGHNESS = 0.97;
+ SPECULAR = 0.10;
+}
+"""
+	for i in range(rock_count):
 		var x := rng.randf_range(-world_size*0.47,world_size*0.47)
 		var z := rng.randf_range(-world_size*0.47,world_size*0.47)
 		var rock := MeshInstance3D.new()
 		rock.name = "Stone"
 		rock.mesh = rock_mesh
+		var tint := Color(0.47,0.50,0.45).lerp(Color(0.72,0.67,0.55),rng.randf()*0.62)
+		var mat := ShaderMaterial.new()
+		mat.shader = rock_shader
+		mat.set_shader_parameter("rock_tint",tint)
 		rock.material_override = mat
-		rock.position = Vector3(x,_generated_height(x,z)+0.18,z)
-		rock.rotation = Vector3(rng.randf_range(-0.3,0.3),rng.randf_range(0.0,TAU),rng.randf_range(-0.3,0.3))
-		rock.scale = Vector3(rng.randf_range(0.65,1.5),rng.randf_range(0.48,0.88),rng.randf_range(0.7,1.35))
-		rock.position.y -= 0.10
-		var rock_tint := Color(0.49,0.51,0.46).lerp(Color(0.70,0.66,0.55),rng.randf()*0.55)
-		mat.albedo_color = rock_tint
+		rock.position = Vector3(x,_height_at_world(x,z)+0.04,z)
+		rock.rotation = Vector3(rng.randf_range(-0.24,0.24),rng.randf_range(0.0,TAU),rng.randf_range(-0.24,0.24))
+		rock.scale = Vector3(rng.randf_range(0.62,1.38),rng.randf_range(0.48,0.84),rng.randf_range(0.66,1.32))
 		add_child(rock)
+		for pebble_index in range(rng.randi_range(2,4)):
+			var pebble := MeshInstance3D.new()
+			pebble.name = "Pebble"
+			pebble.mesh = rock_mesh
+			pebble.material_override = mat
+			pebble.position = Vector3(rng.randf_range(-0.95,0.95),rng.randf_range(-0.12,0.02),rng.randf_range(-0.85,0.85))
+			pebble.scale = Vector3.ONE*rng.randf_range(0.12,0.25)
+			rock.add_child(pebble)
+
+func _create_deadwood() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = world_seed + 917
+	var log_mesh := CylinderMesh.new()
+	log_mesh.top_radius = 0.12
+	log_mesh.bottom_radius = 0.18
+	log_mesh.height = 2.4
+	log_mesh.radial_segments = 9
+	var bark := StandardMaterial3D.new()
+	bark.albedo_color = Color(0.31,0.25,0.16)
+	bark.roughness = 0.98
+	for index in range(14):
+		var x := rng.randf_range(-world_size*0.43,world_size*0.43)
+		var z := rng.randf_range(-world_size*0.43,world_size*0.43)
+		var log := MeshInstance3D.new()
+		log.name = "Deadwood"
+		log.mesh = log_mesh
+		log.material_override = bark
+		log.position = Vector3(x,_height_at_world(x,z)+0.13,z)
+		log.rotation = Vector3(PI*0.5+rng.randf_range(-0.12,0.12),rng.randf_range(0.0,TAU),rng.randf_range(-0.08,0.08))
+		log.scale = Vector3(rng.randf_range(0.75,1.35),rng.randf_range(0.55,1.15),rng.randf_range(0.75,1.0))
+		add_child(log)
 
 func _create_camera() -> void:
 	_camera = Camera3D.new()
@@ -504,12 +601,12 @@ func _rebuild_water() -> void:
 			var p1 := _vertex(x+1,z) + Vector3.UP * (0.12 + water[ids[1]])
 			var p2 := _vertex(x,z+1) + Vector3.UP * (0.12 + water[ids[2]])
 			var p3 := _vertex(x+1,z+1) + Vector3.UP * (0.12 + water[ids[3]])
-			st.add_vertex(p0)
-			st.add_vertex(p2)
-			st.add_vertex(p1)
-			st.add_vertex(p1)
-			st.add_vertex(p2)
-			st.add_vertex(p3)
+			_add_water_vertex(st,p0,water[ids[0]])
+			_add_water_vertex(st,p2,water[ids[2]])
+			_add_water_vertex(st,p1,water[ids[1]])
+			_add_water_vertex(st,p1,water[ids[1]])
+			_add_water_vertex(st,p2,water[ids[2]])
+			_add_water_vertex(st,p3,water[ids[3]])
 	if not has_water:
 		return
 	st.generate_normals()
@@ -519,6 +616,10 @@ func _rebuild_water() -> void:
 	instance.mesh = water_mesh
 	instance.material_override = _water_material
 	_water_root.add_child(instance)
+
+func _add_water_vertex(st: SurfaceTool, point: Vector3, depth: float) -> void:
+	st.set_color(Color(clampf(depth,0.0,1.0),0.0,0.0,1.0))
+	st.add_vertex(point)
 
 func _create_hud() -> void:
 	var layer := CanvasLayer.new()
