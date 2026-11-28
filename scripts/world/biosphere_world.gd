@@ -159,6 +159,7 @@ func _create_terrain_nodes() -> void:
 	terrain_shader.code = """
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+uniform sampler2D ground_atlas;
 varying vec3 world_position;
 void vertex() { world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 float hash21(vec2 p) {
@@ -193,7 +194,8 @@ void fragment() {
  float mottling = (macro-0.48)*0.23 + (soil-0.5)*0.11 + (grain-0.5)*0.075;
  float soft_strata = sin(p.x*0.28 + sin(p.y*0.19)*2.2)*0.022;
  float micro_shade = (noise2(p*13.0)-0.5)*0.045;
- vec3 earth = base * (1.0 + mottling + soft_strata + micro_shade);
+ vec3 atlas = texture(ground_atlas,p*0.025).rgb;
+ vec3 earth = base * (1.0 + mottling + soft_strata + micro_shade) * mix(vec3(1.0),atlas,0.24);
  earth = mix(earth,base*vec3(1.12,1.02,0.82),smoothstep(0.66,0.94,soil)*0.10);
  earth = mix(earth,base*vec3(0.82,1.04,0.78),smoothstep(0.65,0.94,grain)*0.08);
  earth += vec3(0.10,0.105,0.075)*fleck*0.20;
@@ -204,6 +206,7 @@ void fragment() {
 """
 	var terrain_material := ShaderMaterial.new()
 	terrain_material.shader = terrain_shader
+	terrain_material.set_shader_parameter("ground_atlas",load("res://assets/terrain/ground_atlas.svg"))
 	_terrain_mesh_instance.material_override = terrain_material
 	add_child(_terrain_mesh_instance)
 	_terrain_body = StaticBody3D.new()
@@ -293,6 +296,7 @@ func _create_water() -> void:
 	water_shader.code = """
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
+uniform sampler2D water_atlas;
 varying vec3 water_position;
 void vertex() {
 	water_position = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
@@ -314,6 +318,8 @@ void fragment() {
  water_color = mix(water_color,vec3(0.78,0.82,0.66),edge*0.28);
  water_color += vec3(0.13,0.18,0.12)*glint;
  water_color -= vec3(sediment*0.22,sediment*0.08,0.0);
+ vec3 water_detail = texture(water_atlas,p*0.035).rgb;
+ water_color *= mix(vec3(1.0),water_detail,0.12);
  ALBEDO = clamp(water_color,vec3(0.0),vec3(1.0));
  ALPHA = 0.96;
 	ROUGHNESS = 0.24;
@@ -323,6 +329,7 @@ void fragment() {
 """
 	var water_shader_material := ShaderMaterial.new()
 	water_shader_material.shader = water_shader
+	water_shader_material.set_shader_parameter("water_atlas",load("res://assets/environment/water_atlas.svg"))
 	_water_material = water_shader_material
 	_rebuild_water()
 
@@ -347,6 +354,7 @@ func _create_rocks() -> void:
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 uniform vec4 rock_tint : source_color = vec4(0.58,0.57,0.48,1.0);
+uniform sampler2D stone_atlas;
 varying vec3 rock_local;
 float hash31(vec3 p) {
  p = fract(p*0.1031);
@@ -364,6 +372,8 @@ void fragment() {
  float strata = sin(rock_local.y*18.0+rock_local.x*4.0)*0.035;
  float lichen = smoothstep(0.73,0.93,hash31(floor(rock_local*24.0)));
  vec3 stone = rock_tint.rgb*(0.88+mottled*0.16+strata);
+ vec3 stone_detail = texture(stone_atlas,UV*3.5).rgb;
+ stone *= mix(vec3(1.0),stone_detail,0.22);
  stone = mix(stone,stone*vec3(0.78,1.08,0.76),lichen*0.16);
  ALBEDO = clamp(stone,vec3(0.0),vec3(1.0));
  ROUGHNESS = 0.97;
@@ -380,6 +390,7 @@ void fragment() {
 		var mat := ShaderMaterial.new()
 		mat.shader = rock_shader
 		mat.set_shader_parameter("rock_tint",tint)
+		mat.set_shader_parameter("stone_atlas",load("res://assets/environment/stone_atlas.svg"))
 		rock.material_override = mat
 		rock.position = Vector3(x,_height_at_world(x,z)+0.04,z)
 		rock.rotation = Vector3(rng.randf_range(-0.24,0.24),rng.randf_range(0.0,TAU),rng.randf_range(-0.24,0.24))
@@ -403,7 +414,8 @@ func _create_deadwood() -> void:
 	log_mesh.height = 2.4
 	log_mesh.radial_segments = 9
 	var bark := StandardMaterial3D.new()
-	bark.albedo_color = Color(0.31,0.25,0.16)
+	bark.albedo_color = Color(0.96,0.94,0.88)
+	bark.albedo_texture = load("res://assets/environment/bark_atlas.svg")
 	bark.roughness = 0.98
 	for index in range(14):
 		var x := rng.randf_range(-world_size*0.43,world_size*0.43)
