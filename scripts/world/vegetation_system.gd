@@ -276,7 +276,7 @@ func simulate_step() -> void:
    var nz := float(plant.z)+sin(angle)*distance
    if absf(nx) < world.world_size*0.47 and absf(nz) < world.world_size*0.47:
     var destination := _environment_at(nx,nz,species)
-    if float(destination.fitness) > 0.42 and _crowd_count(nx,nz,int(plant.species)) < 2 and _nearest_distance(nx,nz) > 0.45:
+    if int(destination.biome) in species.biomes and float(destination.fitness) > 0.42 and _crowd_count(nx,nz,int(plant.species)) < 2 and _nearest_distance(nx,nz) > 0.45:
      newborns.append({"species":int(plant.species),"x":nx,"z":nz})
      plant.seed_cooldown = rng.randf_range(12.0,28.0)
      plant.energy = maxf(0.0,float(plant.energy)-0.12)
@@ -384,7 +384,7 @@ func inspect(x: float, z: float, radius: float = 3.0) -> Dictionary:
  return {"id":selected.id,"species":species.name,"stage":selected.stage,"age_days":selected.age_days,"health":selected.health,"energy":selected.energy,"stress":selected.stress,"position":Vector3(selected.x,world._height_at_world(float(selected.x),float(selected.z)),selected.z),"environment":_environment_at(float(selected.x),float(selected.z),species)}
 
 func serialize() -> Dictionary:
- return {"version":2,"next_id":next_id,"simulation_ticks":_simulation_ticks,"plants":plants.duplicate(true),"moisture":Array(moisture),"fertility":Array(fertility)}
+ return {"version":2,"next_id":next_id,"simulation_ticks":_simulation_ticks,"rng_state":rng.state,"plants":plants.duplicate(true),"moisture":Array(moisture),"fertility":Array(fertility)}
 
 func load_data(data: Dictionary) -> bool:
  var expected: int = (world.grid_resolution+1)*(world.grid_resolution+1)
@@ -437,6 +437,7 @@ func load_data(data: Dictionary) -> bool:
  fertility = candidate_fertility
  next_id = maxi(max_id+1,int(data.get("next_id",max_id+1)))
  _simulation_ticks = int(data.get("simulation_ticks",0))
+ rng.state = int(data.get("rng_state",rng.state))
  for plant in candidate_plants:
   plants.append(plant)
   _create_visual(plant)
