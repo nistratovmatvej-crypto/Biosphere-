@@ -109,7 +109,7 @@ func _tick():
    p.energy=maxf(0,p.energy-0.04)
   p.stage=_stage(p)
   var v=visuals.get(p.id)
-  if is_instance_valid(v):v.scale=Vector3.ONE*maxf(0.05,p.size);v.position.y=world._generated_height(p.x,p.z);v.modulate=Color(0.65,0.58,0.45) if p.health<0.3 else Color.WHITE
+  if is_instance_valid(v):v.scale=Vector3.ONE*maxf(0.05,p.size);v.position.y=world._generated_height(p.x,p.z);v.scale=Vector3.ONE*maxf(0.05,p.size*(0.7 if p.health<0.3 else 1.0))
   fertility[e.cell]=clampf(fertility[e.cell]+0.00015,0,1);moisture[e.cell]=clampf(moisture[e.cell]-0.00025*s.growth*100+0.0002,0,1)
  for id in dead:_remove(id)
  for b in born:
