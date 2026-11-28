@@ -5,8 +5,8 @@
 ## Current status
 
 **Phase 1 — technical foundation: complete (automated Godot CI verified)**  
-**Phase 2 — World Builder: implemented and headless CI verified**  
-**Phase 3 — Vegetation: implemented; headless CI validation active**
+**Phase 2 — World Builder: implemented and renderer-backed CI verified**  
+**Phase 3 — Vegetation: implemented and renderer-backed CI verified**
 
 Verified project foundations:
 - Godot 4.3 project and main scene.
@@ -20,7 +20,7 @@ Verified project foundations:
 - Orthographic camera pan/orbit and functional zoom.
 - Mouse editing and touch tap-to-edit, drag-to-pan, pinch zoom and two-finger camera rotation.
 - Central simulation clock with pause/speed controls.
-- Headless regression tests for terrain collision, world generation, terrain editing, biomes, water, undo/redo, world and vegetation persistence, species meshes, life-cycle ticks and clock.
+- Renderer-backed automated regression tests for terrain collision, world generation, terrain editing, biomes, water, undo/redo, world and vegetation persistence, species meshes, life-cycle ticks and clock.
 
 Phase 3 adds a data-driven plant catalog (12 species), individual plant state, seedling/young/mature/declining stages, growth, stress and health, environmental suitability, seed reproduction and local spread, biome/water influence, soil moisture/fertility feedback, seasonal growth slowdown, population cap, individual inspection and vegetation persistence in world saves. Procedural species meshes distinguish broadleaf trees, conifers, ferns, grasses, flowering plants and moss. The HUD reports live plant and species counts; switching to View mode and tapping terrain inspects a nearby plant. This is a functional simulation prototype, not a complete high-fidelity ecological model. Animal simulation, pollination, detailed nutrient cycling, advanced weather, production-grade hand-painted assets and real-device testing remain future work. The art direction targets an original, soft naturalistic isometric diorama; it is not a visual match to Terra Nil and does not reuse its protected assets.
 ## Requirements
@@ -44,14 +44,14 @@ Phase 3 adds a data-driven plant catalog (12 species), individual plant state, s
 | WASD | Move camera |
 | Middle mouse drag | Orbit camera |
 | Mouse wheel | Zoom |
-| Left click | Apply selected editor brush |
+| Left click | Apply selected brush in Edit mode; inspect nearby plant in View mode |
 | Space | Pause / resume simulation |
 | 1 / 2 / 3 | Set simulation speed to 1× / 2× / 4× |
 
 ### Touch
 | Gesture | Action |
 |---|---|
-| Tap | Apply selected brush |
+| Tap | Apply selected brush in Edit mode; inspect nearby plant in View mode |
 | One-finger drag | Pan camera |
 | Pinch | Zoom |
 | Two-finger move | Orbit camera |
