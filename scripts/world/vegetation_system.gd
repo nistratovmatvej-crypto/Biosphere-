@@ -61,7 +61,7 @@ func _build_species_meshes() -> void:
   foliage_shader.code = """
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
-uniform sampler2D foliage_atlas;
+uniform sampler2D foliage_atlas : repeat_enable;
 varying vec3 local_world_pos;
 varying vec3 local_normal;
 float hash31(vec3 p) {
