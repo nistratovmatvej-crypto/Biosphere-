@@ -16,7 +16,7 @@ window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 
 [rendering]
-renderer/rendering_method="forward_plus"
+renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/default_filters/use_nearest_mipmap_filter=false
 environment/defaults/default_clear_color=Color(0.49, 0.65, 0.69, 1)
