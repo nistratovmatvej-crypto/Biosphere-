@@ -128,9 +128,14 @@ func _run() -> void:
 	if not _check(FileAccess.file_exists(world.SAVE_PATH), "Save file exists after save"):
 		return
 	var saved_height: float = world.heights[center]
+	var saved_plant_count: int = vegetation.plants.size()
 	world.heights[center] += 4.0
 	world.load_world()
 	if not _check(is_equal_approx(world.heights[center],saved_height), "Load restores saved terrain data"):
+		return
+	if not _check(vegetation.plants.size() == saved_plant_count, "Load restores vegetation population"):
+		return
+	if not _check(world._water_root.get_child_count() > 0, "Load restores water surface"):
 		return
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(world.SAVE_PATH))
 
