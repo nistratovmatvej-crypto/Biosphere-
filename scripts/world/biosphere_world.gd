@@ -298,6 +298,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			_touches[event.index] = event.position
+			if _edit_mode and _touches.size() == 1:
+				_apply_tool(event.position)
 		else:
 			_touches.erase(event.index)
 			_pinch_distance = 0.0
