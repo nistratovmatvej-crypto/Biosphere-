@@ -57,6 +57,12 @@ func _run() -> void:
 	for species in vegetation.SPECIES:
 		if not _check(vegetation.meshes.has(species.id) and vegetation.meshes[species.id] != null, "Species has a generated render mesh: " + species.id):
 			return
+	var oak_vertices: int = vegetation.meshes["oak"].surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size()
+	var birch_vertices: int = vegetation.meshes["birch"].surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size()
+	var pine_vertices: int = vegetation.meshes["pine"].surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size()
+	var spruce_vertices: int = vegetation.meshes["spruce"].surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size()
+	if not _check(oak_vertices != birch_vertices and pine_vertices != spruce_vertices, "Tree species use distinct procedural silhouettes"):
+		return
 	var summary: Dictionary = vegetation.summary()
 	if not _check(summary.total == vegetation.plants.size() and summary.species.size() >= 8, "Vegetation population summary"):
 		return
