@@ -31,7 +31,7 @@ jobs:
           EOF
       - name: Import project and parse scripts
         run: ALSA_CONFIG_PATH=/tmp/alsa-null.conf xvfb-run -a godot --path . --rendering-method gl_compatibility --editor --quit
-      - name: Launch main scene headlessly
+      - name: Launch main scene with Compatibility renderer
         run: ALSA_CONFIG_PATH=/tmp/alsa-null.conf xvfb-run -a godot --path . --rendering-method gl_compatibility --quit-after 3
       - name: Run world and simulation smoke test
         shell: bash
