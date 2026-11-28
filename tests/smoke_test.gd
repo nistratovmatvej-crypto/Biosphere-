@@ -77,6 +77,14 @@ func _run() -> void:
 	corrupted_vegetation.moisture = [0.1]
 	if not _check(not vegetation.load_data(corrupted_vegetation), "Invalid vegetation save is rejected without replacing live state"):
 		return
+	var legacy_vegetation: Dictionary = saved_vegetation.duplicate(true)
+	legacy_vegetation.erase("version")
+	for legacy_plant in legacy_vegetation.plants:
+		legacy_plant["age"] = legacy_plant.age_days
+		legacy_plant.erase("age_days")
+		legacy_plant.erase("seed_cooldown")
+	if not _check(vegetation.load_data(legacy_vegetation), "Previous vegetation save format migrates successfully"):
+		return
 	var first_plant: Dictionary = vegetation.plants[0]
 	vegetation.sync_terrain_heights()
 	var first_visual: MeshInstance3D = vegetation.visuals[first_plant.id]
