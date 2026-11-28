@@ -40,6 +40,13 @@ func _run() -> void:
 	if not _check(mesh_count >= 200, "Procedural world has expected mesh content"):
 		return
 	print("BIOSPHERE tests: initial world OK (%d mesh instances)" % mesh_count)
+	var initial_camera_size: float = world._camera.size
+	world._camera_distance = 25.0
+	world._update_camera()
+	if not _check(world._camera.size < initial_camera_size, "Camera distance controls orthographic zoom"):
+		return
+	world._camera_distance = 39.0
+	world._update_camera()
 
 	var center: int = world._index(world.grid_resolution/2,world.grid_resolution/2)
 	var initial_height: float = world.heights[center]
