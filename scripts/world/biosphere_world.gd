@@ -1,9 +1,9 @@
 extends Node3D
-## BIOSPHERE Phase 2: editable terrain, localized biomes, water tools, and touch-first camera.
+## BIOSPHERE world runtime: terrain, editor, environment, vegetation and responsive controls.
 
 @export_range(32.0, 128.0, 8.0) var world_size: float = 56.0
 @export_range(32, 128, 8) var grid_resolution: int = 72
-@export_range(0, 200, 1) var tree_count: int = 78
+@export_range(40, 320, 1) var tree_count: int = 190
 @export_range(0, 200, 1) var rock_count: int = 44
 @export var world_seed: int = 4122026
 
@@ -133,11 +133,28 @@ func _create_lighting() -> void:
 func _create_terrain_nodes() -> void:
 	_terrain_mesh_instance = MeshInstance3D.new()
 	_terrain_mesh_instance.name = "SculptedTerrain"
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 1.0
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_terrain_mesh_instance.material_override = mat
+	var terrain_shader := Shader.new()
+	terrain_shader.code = """
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+varying vec3 world_position;
+void vertex() { world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+float hash21(vec2 p) {
+ p = fract(p * vec2(123.34, 456.21));
+ p += dot(p, p + 45.32);
+ return fract(p.x * p.y);
+}
+void fragment() {
+ vec3 base = COLOR.rgb;
+ float grain = hash21(floor(world_position.xz * 5.0)) * 0.055;
+ float broad = sin(world_position.x * 0.42 + cos(world_position.y * 0.6)) * 0.018;
+ ALBEDO = clamp(base * (0.94 + grain + broad), vec3(0.0), vec3(1.0));
+ ROUGHNESS = 0.96;
+}
+"""
+	var terrain_material := ShaderMaterial.new()
+	terrain_material.shader = terrain_shader
+	_terrain_mesh_instance.material_override = terrain_material
 	add_child(_terrain_mesh_instance)
 	_terrain_body = StaticBody3D.new()
 	_terrain_body.name = "TerrainCollision"
@@ -174,14 +191,27 @@ func _rebuild_terrain() -> void:
 	_terrain_body.add_child(cs)
 	_sync_decoration_heights()
 
-func _sync_decoration_heights() -> void:
+func _height_at_world(x: float, z: float) -> float:
 	var half := world_size * 0.5
+	var gx := clampf((x + half) / world_size * grid_resolution, 0.0, float(grid_resolution))
+	var gz := clampf((z + half) / world_size * grid_resolution, 0.0, float(grid_resolution))
+	var x0 := int(floor(gx))
+	var z0 := int(floor(gz))
+	var x1 := mini(x0 + 1, grid_resolution)
+	var z1 := mini(z0 + 1, grid_resolution)
+	var tx := gx - float(x0)
+	var tz := gz - float(z0)
+	var top := lerpf(heights[_index(x0,z0)], heights[_index(x1,z0)], tx)
+	var bottom := lerpf(heights[_index(x0,z1)], heights[_index(x1,z1)], tx)
+	return lerpf(top,bottom,tz)
+
+func _sync_decoration_heights() -> void:
 	for node in get_children():
-		if node.name != "Tree" and node.name != "Stone":
-			continue
-		var gx := clampi(roundi((node.position.x + half) / world_size * grid_resolution), 0, grid_resolution)
-		var gz := clampi(roundi((node.position.z + half) / world_size * grid_resolution), 0, grid_resolution)
-		node.position.y = heights[_index(gx,gz)] + (0.18 if node.name == "Stone" else 0.0)
+		if node.name == "Stone":
+			node.position.y = _height_at_world(node.position.x,node.position.z) + 0.18
+	var vegetation := get_node_or_null("Vegetation")
+	if vegetation and vegetation.has_method("sync_terrain_heights"):
+		vegetation.sync_terrain_heights()
 
 func _vertex(x: int, z: int) -> Vector3:
 	var half := world_size * 0.5
@@ -210,45 +240,6 @@ func _create_vegetation_system() -> void:
 	system.set_script(load("res://scripts/world/vegetation_system.gd"))
 	add_child(system)
 	system.initialize(self, world_seed)
-
-func _create_vegetation() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = world_seed
-	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.13
-	trunk_mesh.bottom_radius = 0.21
-	trunk_mesh.height = 1.8
-	var trunk_mat := StandardMaterial3D.new()
-	trunk_mat.albedo_color = Color(0.30,0.20,0.13)
-	var crown_mesh := SphereMesh.new()
-	crown_mesh.radius = 1.0
-	crown_mesh.height = 2.0
-	crown_mesh.radial_segments = 10
-	crown_mesh.rings = 6
-	var mats: Array[StandardMaterial3D] = []
-	for c in [Color(0.22,0.36,0.23),Color(0.30,0.43,0.27),Color(0.39,0.48,0.29)]:
-		var m := StandardMaterial3D.new()
-		m.albedo_color = c
-		mats.append(m)
-	for i in tree_count:
-		var x := rng.randf_range(-world_size*0.46,world_size*0.46)
-		var z := rng.randf_range(-world_size*0.46,world_size*0.46)
-		var t := Node3D.new()
-		t.name = "Tree"
-		t.position = Vector3(x,_generated_height(x,z),z)
-		t.scale = Vector3.ONE * rng.randf_range(0.7,1.25)
-		var trunk := MeshInstance3D.new()
-		trunk.mesh = trunk_mesh
-		trunk.material_override = trunk_mat
-		trunk.position.y = 0.85
-		t.add_child(trunk)
-		var crown := MeshInstance3D.new()
-		crown.mesh = crown_mesh
-		crown.material_override = mats[rng.randi_range(0,mats.size()-1)]
-		crown.position.y = 1.9
-		crown.scale = Vector3(1.1,1.45,1.1)
-		t.add_child(crown)
-		add_child(t)
 
 func _create_rocks() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -377,10 +368,14 @@ func _screen_to_world_ground(pos: Vector2) -> Vector3:
 	return hit.position
 
 func _apply_tool(screen_pos: Vector2) -> void:
-	var point := _screen_to_world_ground(screen_pos)
-	if point == Vector3.ZERO:
+	var origin := _camera.project_ray_origin(screen_pos)
+	var direction := _camera.project_ray_normal(screen_pos)
+	var query := PhysicsRayQueryParameters3D.create(origin,origin+direction*250.0)
+	query.collide_with_areas = false
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
 		return
-	_apply_tool_at_world(point)
+	_apply_tool_at_world(hit.position)
 
 func _apply_tool_at_world(point: Vector3) -> void:
 	var half := world_size*0.5
@@ -482,7 +477,7 @@ func _create_hud() -> void:
 	title.add_theme_font_size_override("font_size",20)
 	v.add_child(title)
 	var sub:=Label.new()
-	sub.text="WORLD BUILDER · PHASE 2"
+	sub.text="A LIVING WORLD · PHASES 01—03"
 	sub.add_theme_font_size_override("font_size",10)
 	v.add_child(sub)
 	var bottom:=PanelContainer.new()
