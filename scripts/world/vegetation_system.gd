@@ -86,7 +86,7 @@ func _spawn(si:int,x:float,z:float,age:float)->int:
  var p={"id":id,"species":si,"x":x,"z":z,"age":age,"size":0.12,"health":clampf(env.fitness,0.3,1),"energy":0.55,"stress":0.0,"days":0.0,"stage":"Seedling"}
  plants.append(p);_visual(p);return id
 func _visual(p:Dictionary):
- var s=SPECIES[p.species];var n=MeshInstance3D.new();n.name="Plant_%s_%d"%(s.id,p.id);n.mesh=meshes[s.id];n.material_override=materials[s.id]
+ var s=SPECIES[p.species];var n=MeshInstance3D.new();n.name="Plant_%s_%d" % [s.id,p.id];n.mesh=meshes[s.id];n.material_override=materials[s.id]
  n.position=Vector3(p.x,world._generated_height(p.x,p.z),p.z);n.scale=Vector3.ONE*maxf(0.1,p.size);add_child(n);visuals[p.id]=n
 func _hour(day:int,hour:int):
  if hour!=6 and hour!=18:return
