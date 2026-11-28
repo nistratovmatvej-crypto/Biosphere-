@@ -473,7 +473,7 @@ func _create_editor() -> void:
 	v.add_child(_strength_slider)
 	var actions:=HBoxContainer.new()
 	v.add_child(actions)
-	for pair in [["Save","save_world"],["Load","load_world"],["Undo","undo_edit"]]:
+	for pair in [["Save","save_world"],["Load","load_world"]]:
 		var b:=Button.new()
 		b.text=pair[0]
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
