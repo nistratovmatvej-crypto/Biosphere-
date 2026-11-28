@@ -39,6 +39,9 @@ func _run() -> void:
 		return
 	if not _check(world._terrain_body.get_child_count() > 0, "Terrain collision created"):
 		return
+	var terrain_collision := world._terrain_body.get_child(0) as CollisionShape3D
+	if not _check(terrain_collision.shape is ConcavePolygonShape3D and (terrain_collision.shape as ConcavePolygonShape3D).get_faces().size() > 0, "Terrain collision contains the generated heightfield faces"):
+		return
 	for id in world.biomes:
 		if not _check(id >= 0 and id < world.BIOME_NAMES.size(), "Biome index in valid range"):
 			return
