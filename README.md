@@ -5,7 +5,7 @@
 ## Current status
 
 **Phase 1 — technical foundation: complete (headless CI verified)**  
-**Phase 2 — world builder: implementation committed; CI verification pending**
+**Phase 2 — World Builder: implemented and headless CI verified**
 
 The repository currently contains the first Godot project foundation:
 - Godot 4 project configuration.
